@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import vm from 'node:vm';
+import { describe, expect, it } from 'vitest';
+
+const root = resolve(__dirname, '..');
+const read = (p: string) => readFileSync(resolve(root, p), 'utf8');
+
+describe('PWA assets are safe under a GitHub Pages subpath', () => {
+  const manifest = JSON.parse(read('public/manifest.webmanifest')) as {
+    start_url: string;
+    scope?: string;
+    icons: Array<{ src: string }>;
+  };
+
+  it('uses a relative start_url and scope', () => {
+    expect(manifest.start_url).toBe('./');
+    expect(manifest.scope).toBe('./');
+  });
+
+  it('references icons without a leading slash', () => {
+    for (const icon of manifest.icons) {
+      expect(icon.src.startsWith('/')).toBe(false);
+    }
+  });
+
+  it('derives the service worker app shell from its registration scope', () => {
+    const sw = read('public/sw.js');
+    expect(sw).not.toContain("'/index.html'");
+    expect(sw).toContain('self.registration.scope');
+  });
+
+  it('registers the service worker relative to the Vite base and uses %BASE_URL% in index.html', () => {
+    expect(read('src/main.tsx')).toContain('import.meta.env.BASE_URL');
+    const html = read('index.html');
+    expect(html).toContain('%BASE_URL%manifest.webmanifest');
+    expect(html).toContain('%BASE_URL%icons/chronos-mark.svg');
+  });
+
+  it('precaches app shell URLs under the registration scope (subpath)', async () => {
+    const scope = 'https://example.github.io/chronos/';
+    const listeners: Record<string, (e: unknown) => void> = {};
+    let cached: string[] = [];
+    const self = {
+      registration: { scope },
+      location: { origin: 'https://example.github.io' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        listeners[type] = fn;
+      },
+      skipWaiting: () => undefined,
+    };
+    const caches = {
+      open: async () => ({
+        addAll: async (urls: string[]) => {
+          cached = urls;
+        },
+      }),
+    };
+    vm.runInNewContext(read('public/sw.js'), { self, caches, URL, Promise });
+    let pending: Promise<unknown> = Promise.resolve();
+    listeners.install({ waitUntil: (p: Promise<unknown>) => (pending = p) });
+    await pending;
+    expect(cached).toEqual([
+      scope,
+      `${scope}index.html`,
+      `${scope}manifest.webmanifest`,
+      `${scope}icons/chronos-mark.svg`,
+    ]);
+  });
+});

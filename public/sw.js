@@ -1,5 +1,7 @@
-const CACHE_NAME = 'chronos-genesis-v0.1.0';
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/chronos-mark.svg'];
+const CACHE_NAME = 'chronos-genesis-v0.2.0';
+const APP_SHELL = ['', 'index.html', 'manifest.webmanifest', 'icons/chronos-mark.svg'].map(
+  (path) => new URL(path, self.registration.scope).href
+);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

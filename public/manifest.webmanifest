@@ -2,14 +2,15 @@
   "name": "CHRONOS — Personal Decision Intelligence",
   "short_name": "CHRONOS",
   "description": "Laboratorium simulasi konsekuensi keputusan finansial dan percabangan timeline lokal-pertama (V0.1 Genesis).",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0B0D11",
   "theme_color": "#0B0D11",
   "lang": "id",
   "icons": [
     {
-      "src": "/icons/chronos-mark.svg",
+      "src": "icons/chronos-mark.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
