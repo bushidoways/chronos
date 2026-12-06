@@ -95,8 +95,61 @@ export const FinancialSnapshotSchema = z.object({
 
 export type FinancialSnapshot = z.infer<typeof FinancialSnapshotSchema>;
 
+export const TriangularRangeSchema = z
+  .object({
+    min: z.number().finite(),
+    mode: z.number().finite(),
+    max: z.number().finite(),
+  })
+  .refine((r) => r.min <= r.mode && r.mode <= r.max, {
+    message: 'Rentang harus memenuhi min <= paling mungkin <= maks',
+  });
+export type TriangularRange = z.infer<typeof TriangularRangeSchema>;
+
+export const StressShockKindSchema = z.enum([
+  'job_loss',
+  'unexpected_expense',
+  'inflation_spike',
+  'side_income_failure',
+]);
+export type StressShockKind = z.infer<typeof StressShockKindSchema>;
+
+export const StressShockSchema = z
+  .object({
+    id: z.string().min(1),
+    kind: StressShockKindSchema,
+    label: z.string().min(1).max(60),
+    probabilityPct: z.number().int().min(0).max(100),
+    startMonthMin: z.number().int().min(1).max(60),
+    startMonthMax: z.number().int().min(1).max(60),
+    /** Bulan (job_loss), rupiah (unexpected_expense), persen biaya hidup (inflation_spike), 0 (side_income_failure). */
+    magnitude: TriangularRangeSchema,
+  })
+  .refine((s) => s.startMonthMax >= s.startMonthMin, {
+    message: 'Bulan mulai maksimum harus >= bulan mulai minimum',
+  });
+export type StressShock = z.infer<typeof StressShockSchema>;
+
+export const StressAssumptionsSchema = z.object({
+  /** Persen terhadap nilai sekarang (100 = tidak berubah). */
+  incomePct: TriangularRangeSchema,
+  expensePct: TriangularRangeSchema,
+  newSalaryPct: TriangularRangeSchema,
+  /** Lama masa jeda tanpa gaji dalam bulan (hanya dipakai pada fase gap_then_new). */
+  gapMonths: TriangularRangeSchema,
+});
+export type StressAssumptions = z.infer<typeof StressAssumptionsSchema>;
+
+export const StressConfigSchema = z.object({
+  iterations: z.number().int().min(500).max(10_000),
+  assumptions: StressAssumptionsSchema,
+  shocks: z.array(StressShockSchema).max(8),
+  userEdited: z.boolean(),
+});
+export type StressConfig = z.infer<typeof StressConfigSchema>;
+
 export const ChronosWorkspaceSchema = z.object({
-  schemaVersion: z.literal('chronos.genesis.v0.1'),
+  schemaVersion: z.enum(['chronos.genesis.v0.1', 'chronos.genesis.v0.2']),
   id: z.string().min(1),
   title: z.string().min(1).max(100),
   decisionQuestion: z.string().max(240),
@@ -104,6 +157,7 @@ export const ChronosWorkspaceSchema = z.object({
   updatedAt: z.string(),
   snapshot: FinancialSnapshotSchema,
   scenarios: z.array(TimelineScenarioSchema).min(1).max(6),
+  stressTest: StressConfigSchema.optional(),
 });
 
 export type ChronosWorkspace = z.infer<typeof ChronosWorkspaceSchema>;
