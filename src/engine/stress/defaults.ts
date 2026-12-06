@@ -12,18 +12,17 @@ import type {
  */
 export function createDefaultStressConfig(
   snapshot: FinancialSnapshot,
-  scenario: TimelineScenario
+  _scenario?: TimelineScenario
 ): StressConfig {
   const horizon = snapshot.horizonMonths;
   const expense = snapshot.baseMonthlyExpense;
-  const gap = scenario.strategy.gapMonths;
   return {
     iterations: 2000,
     assumptions: {
       incomePct: { min: 85, mode: 100, max: 115 },
       expensePct: { min: 85, mode: 100, max: 115 },
       newSalaryPct: { min: 85, mode: 100, max: 115 },
-      gapMonths: { min: gap, mode: gap, max: gap },
+      gapMonths: { min: 0, mode: 0, max: 0 },
     },
     shocks: [
       {

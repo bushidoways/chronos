@@ -9,7 +9,7 @@ const preset = createCareerTransitionPreset();
 const { snapshot } = preset;
 const [stay, resign, transition] = preset.scenarios;
 
-function degenerate(scenario: TimelineScenario, iterations = 500): StressConfig {
+function degenerate(_scenario: TimelineScenario, iterations = 500): StressConfig {
   const fixed = (v: number) => ({ min: v, mode: v, max: v });
   return {
     iterations,
@@ -17,7 +17,7 @@ function degenerate(scenario: TimelineScenario, iterations = 500): StressConfig 
       incomePct: fixed(100),
       expensePct: fixed(100),
       newSalaryPct: fixed(100),
-      gapMonths: fixed(scenario.strategy.gapMonths),
+      gapMonths: fixed(0),
     },
     shocks: [],
     userEdited: true,
@@ -51,6 +51,24 @@ describe('runStressTest', () => {
       expect(pt.p50).toBe(det.points[m].endingBalance);
       expect(pt.p90).toBe(det.points[m].endingBalance);
     });
+  });
+
+  it('treats gapMonths as extra months on top of each scenario\'s own gap', () => {
+    const config = degenerate(resign);
+    const longer: StressConfig = {
+      ...config,
+      assumptions: { ...config.assumptions, gapMonths: { min: 2, mode: 2, max: 2 } },
+    };
+    const detLonger = simulateScenario(snapshot, {
+      ...resign,
+      strategy: { ...resign.strategy, gapMonths: resign.strategy.gapMonths + 2 },
+    });
+    const result = runStressTest(snapshot, resign, longer);
+    result.band.forEach((pt, m) => expect(pt.p50).toBe(detLonger.points[m].endingBalance));
+    // scenarios that are not in a gap phase ignore the delta
+    const staySame = runStressTest(snapshot, stay, longer);
+    const stayDet = simulateScenario(snapshot, stay);
+    staySame.band.forEach((pt, m) => expect(pt.p50).toBe(stayDet.points[m].endingBalance));
   });
 
   it('reports zero risk and no runway for a safe plan with no uncertainty', () => {

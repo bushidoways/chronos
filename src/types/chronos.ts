@@ -135,7 +135,7 @@ export const StressAssumptionsSchema = z.object({
   incomePct: TriangularRangeSchema,
   expensePct: TriangularRangeSchema,
   newSalaryPct: TriangularRangeSchema,
-  /** Lama masa jeda tanpa gaji dalam bulan (hanya dipakai pada fase gap_then_new). */
+  /** Tambahan (+/-) bulan jeda tanpa gaji di atas rencana tiap jalur; hanya berlaku pada fase gap_then_new. */
   gapMonths: TriangularRangeSchema,
 });
 export type StressAssumptions = z.infer<typeof StressAssumptionsSchema>;

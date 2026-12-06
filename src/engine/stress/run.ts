@@ -41,10 +41,7 @@ export function runStressTest(
     const incomeFactor = sampleTriangular(rand, assumptions.incomePct) / 100;
     const expenseFactor = sampleTriangular(rand, assumptions.expensePct) / 100;
     const salaryFactor = sampleTriangular(rand, assumptions.newSalaryPct) / 100;
-    const gapMonths = Math.min(
-      36,
-      Math.max(0, Math.round(sampleTriangular(rand, assumptions.gapMonths)))
-    );
+    const gapDelta = Math.round(sampleTriangular(rand, assumptions.gapMonths));
 
     const sampledSnapshot: FinancialSnapshot = {
       ...snapshot,
@@ -57,7 +54,7 @@ export function runStressTest(
         ...scenario.strategy,
         gapMonths:
           scenario.strategy.incomePhaseMode === 'gap_then_new'
-            ? gapMonths
+            ? Math.min(36, Math.max(0, scenario.strategy.gapMonths + gapDelta))
             : scenario.strategy.gapMonths,
         targetNewSalary: Math.max(
           0,
