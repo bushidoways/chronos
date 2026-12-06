@@ -250,3 +250,22 @@ export interface SensitivityBar {
   baselineEndingBalance: number;
   swing: number;
 }
+
+export interface StressTestResult {
+  scenarioId: string;
+  iterations: number;
+  seed: number;
+  /** Share of iterations whose balance ever went negative (0..1). */
+  deficitProbability: number;
+  /** 95% margin of error of `deficitProbability` from simulation noise alone. */
+  deficitMarginOfError: number;
+  /** Share of iterations that ever fell below the emergency reserve or into deficit. */
+  belowReserveProbability: number;
+  band: SeededRangeBandPoint[];
+  firstDeficitHistogram: Array<{ month: number; count: number }>;
+  /** Months until first deficit among failing iterations; null when none failed. */
+  runwayPercentiles: { p10: number; p50: number; p90: number } | null;
+  /** Extra starting cash so that 95% of iterations avoid a deficit. */
+  extraBufferFor5Pct: number;
+  firedShockCounts: Record<string, number>;
+}
