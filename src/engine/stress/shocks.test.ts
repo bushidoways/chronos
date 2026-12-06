@@ -136,6 +136,38 @@ describe('applyShocks', () => {
     }
   });
 
+  it('treats a start sampled beyond the horizon as happening after it instead of piling onto the last month', () => {
+    const short = { ...snapshot, horizonMonths: 3 };
+    const trials = 3000;
+    let fired = 0;
+    let inLastMonth = 0;
+    for (let seed = 1; seed <= trials; seed += 1) {
+      const { scenario } = applyShocks(
+        short,
+        stay,
+        [
+          shock({
+            kind: 'unexpected_expense',
+            startMonthMin: 1,
+            startMonthMax: 12,
+            magnitude: { min: 1, mode: 1, max: 1 },
+          }),
+        ],
+        mulberry32(seed)
+      );
+      const added = scenario.events.filter((e) => e.id.startsWith('stress-'));
+      if (added.length > 0) {
+        fired += 1;
+        if (added[0].startMonth === 3) inLastMonth += 1;
+      }
+    }
+    // starts are uniform over 1..12, so only 3 of 12 months fall inside the horizon
+    expect(fired / trials).toBeGreaterThan(0.2);
+    expect(fired / trials).toBeLessThan(0.3);
+    expect(inLastMonth / fired).toBeGreaterThan(0.28);
+    expect(inLastMonth / fired).toBeLessThan(0.39);
+  });
+
   it('adds a monthly living-cost spike from its start month to the horizon', () => {
     const { scenario } = applyShocks(
       snapshot,

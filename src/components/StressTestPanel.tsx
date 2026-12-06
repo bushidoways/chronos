@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
-import { createDefaultStressConfig, getEffectiveStressConfig } from '../engine/stress/defaults';
+import { getEffectiveStressConfig } from '../engine/stress/defaults';
 import { useStressTest } from '../hooks/useStressTest';
 import { useChronosStore } from '../store/useChronosStore';
 import { StressConfigEditor } from './StressConfigEditor';
 import { StressResults } from './StressResults';
 
 export function StressTestPanel() {
-  const { workspace, theme, activeScenarioId, setStressConfig } = useChronosStore();
+  const { workspace, theme, activeScenarioId, setStressConfig, resetStressConfig } =
+    useChronosStore();
   const scenario =
     workspace.scenarios.find((s) => s.id === activeScenarioId) ?? workspace.scenarios[0];
 
@@ -30,7 +31,7 @@ export function StressTestPanel() {
         config={config}
         snapshot={workspace.snapshot}
         onChange={(next) => setStressConfig({ ...next, userEdited: true })}
-        onReset={() => setStressConfig(createDefaultStressConfig(workspace.snapshot, scenario))}
+        onReset={resetStressConfig}
       />
       <StressResults
         results={results}

@@ -93,6 +93,7 @@ interface ChronosState {
   updateSnapshot: (patch: Partial<FinancialSnapshot>) => void;
   updateIncomeSchedule: (patch: Partial<IncomeSchedule>) => void;
   setStressConfig: (config: StressConfig) => void;
+  resetStressConfig: () => void;
   updateScenarioMeta: (
     scenarioId: string,
     patch: Partial<Pick<TimelineScenario, 'name' | 'description' | 'colorKey' | 'monteCarloSeed'>>
@@ -425,6 +426,11 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
         iterations: Math.min(10_000, Math.max(500, Math.round(config.iterations))),
       },
     });
+  },
+
+  resetStressConfig: () => {
+    const { stressTest: _dropped, ...rest } = get().workspace;
+    commitWorkspaceChange(set, get, rest);
   },
 
   regenerateScenarioSeed: (scenarioId) => {

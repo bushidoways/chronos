@@ -67,4 +67,29 @@ describe('PWA assets are safe under a GitHub Pages subpath', () => {
       `${scope}icons/chronos-mark.svg`,
     ]);
   });
+
+  it('only deletes its own outdated caches on activate, never other apps on the same origin', async () => {
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const deleted: string[] = [];
+    const self = {
+      registration: { scope: 'https://example.github.io/chronos/' },
+      location: { origin: 'https://example.github.io' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        listeners[type] = fn;
+      },
+      clients: { claim: () => undefined },
+    };
+    const caches = {
+      keys: async () => ['chronos-genesis-v0.1.0', 'other-app-v1', 'chronos-genesis-v0.2.0'],
+      delete: async (key: string) => {
+        deleted.push(key);
+        return true;
+      },
+    };
+    vm.runInNewContext(read('public/sw.js'), { self, caches, URL, Promise });
+    let pending: Promise<unknown> = Promise.resolve();
+    listeners.activate({ waitUntil: (p: Promise<unknown>) => (pending = p) });
+    await pending;
+    expect(deleted).toEqual(['chronos-genesis-v0.1.0']);
+  });
 });

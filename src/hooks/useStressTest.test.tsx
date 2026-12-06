@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCareerTransitionPreset } from '../data/presets';
 import { createDefaultStressConfig } from '../engine/stress/defaults';
 import { handleStressRequest } from '../engine/stress/messages';
@@ -80,5 +80,25 @@ describe('useStressTest', () => {
     const { result } = renderHook(() => useStressTest(broken, { debounceMs: 0 }));
     await waitFor(() => expect(result.current.status).toBe('error'));
     expect(result.current.error).toBeTruthy();
+  });
+
+  describe('when the Worker cannot run', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('falls back to the main thread instead of failing', async () => {
+      class BrokenWorker {
+        onmessage: unknown = null;
+        onerror: ((e: { message: string }) => void) | null = null;
+        constructor() {
+          setTimeout(() => this.onerror?.({ message: 'worker 404' }), 0);
+        }
+        postMessage() {}
+        terminate() {}
+      }
+      vi.stubGlobal('Worker', BrokenWorker);
+      const { result } = renderHook(() => useStressTest(inputWith(500), { debounceMs: 0 }));
+      await waitFor(() => expect(result.current.status).toBe('done'));
+      expect(Object.keys(result.current.results)).toHaveLength(scenarios.length);
+    });
   });
 });

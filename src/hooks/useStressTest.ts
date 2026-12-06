@@ -41,7 +41,10 @@ function runInWorker(
     worker.onmessage = (event: MessageEvent<StressResponse>) => {
       if (isCancelled()) return;
       responses.push(event.data);
-      if (responses.length === requests.length) resolve(responses);
+      if (responses.length === requests.length) {
+        worker.terminate();
+        resolve(responses);
+      }
     };
     worker.onerror = (event) => reject(new Error(event.message || 'Worker gagal dijalankan.'));
     for (const request of requests) worker.postMessage(request);
@@ -100,6 +103,11 @@ export function useStressTest(
           ? runOnMainThread(requests, isCancelled)
           : runInWorker(requests, isCancelled, (w) => {
               worker = w;
+            }).catch(() => {
+              // Worker failed to load or crashed (CSP, stale cached build, old browser):
+              // compute on the main thread instead of surfacing an error.
+              (worker as Worker | null)?.terminate();
+              return runOnMainThread(requests, isCancelled);
             });
 
       execute

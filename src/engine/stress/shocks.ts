@@ -34,6 +34,9 @@ export function applyShocks(
     const rawStart = sampleIntInRange(rand, shock.startMonthMin, shock.startMonthMax);
     const magnitude = sampleTriangular(rand, shock.magnitude);
     if (occurrence >= shock.probabilityPct / 100) continue;
+    // A start sampled past the horizon means the shock happens after the window we
+    // simulate. Clamping it instead would pile that probability onto the last month.
+    if (rawStart > horizon) continue;
 
     firedShockIds.push(shock.id);
     const start = clamp(rawStart, 1, horizon);

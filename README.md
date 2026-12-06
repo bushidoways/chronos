@@ -39,7 +39,7 @@ seberapa kuat rencana itu kalau keadaan memburuk. Fondasinya matematika yang bis
 | Uang | Integer rupiah. Nilai turunan persentase dibulatkan dengan satu aturan (*half away from zero*) di seluruh mesin. |
 | Determinisme | Input sama menghasilkan output sama. Acak memakai `mulberry32` dengan seed yang disimpan per jalur dan ikut diekspor. |
 | Stress test | Tiap iterasi mengambil sampel asumsi (distribusi segitiga min / paling mungkin / maks) dan melempar event krisis. Event yang terjadi ditambahkan ke salinan jalur sebagai event biasa, lalu **mesin deterministik yang sama** menghitung hasilnya. |
-| Performa | Stress test berjalan di Web Worker, jadi UI tetap responsif. Hasil di worker identik dengan hasil di thread utama (ada tesnya). |
+| Performa | Stress test berjalan di Web Worker, jadi UI tetap responsif. Worker dan fallback di thread utama memakai handler yang sama (`handleStressRequest`), dan tes memverifikasi handler itu terhadap `runStressTest`; pembuatan Worker sungguhan belum diuji otomatis. |
 | Defisit | Tidak pernah dianggap otomatis tertutup. Saldo negatif ditampilkan apa adanya. |
 
 ## Keterbatasan

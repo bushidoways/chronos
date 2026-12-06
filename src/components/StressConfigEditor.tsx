@@ -56,6 +56,18 @@ interface NumberFieldProps {
 }
 
 function NumberField({ label, value, onValue, step = 1 }: NumberFieldProps) {
+  // Keep what the user is typing local and commit on blur/Enter, so half-typed
+  // numbers ("1" on the way to "130") never reach the range or iteration logic.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    const parsed = Number(draft);
+    const valid = draft.trim() !== '' && Number.isFinite(parsed);
+    setDraft(null);
+    if (valid) onValue(parsed);
+  };
+
   return (
     <input
       type="number"
@@ -63,11 +75,16 @@ function NumberField({ label, value, onValue, step = 1 }: NumberFieldProps) {
       aria-label={label}
       title={label}
       step={step}
-      value={value}
-      onChange={(e) => {
-        if (e.target.value === '') return;
-        const parsed = Number(e.target.value);
-        if (Number.isFinite(parsed)) onValue(parsed);
+      value={draft ?? String(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          setDraft(null);
+        }
       }}
       className="field-minimal font-mono-num w-full min-w-0 px-2 py-1.5 text-xs"
     />
@@ -248,6 +265,18 @@ export function StressConfigEditor({
                     Hapus
                   </button>
                 </div>
+                {shock.startMonthMax > snapshot.horizonMonths && (
+                  <p className="text-[11px]" style={{ color: 'var(--status-warn)' }}>
+                    Bulan mulai maksimum melebihi horizon ({snapshot.horizonMonths} bulan): bagian
+                    peluang yang jatuh setelah horizon dianggap tidak terjadi.
+                  </p>
+                )}
+                {shock.startMonthMax < snapshot.horizonMonths && (
+                  <p className="text-[11px]" style={{ color: 'var(--status-warn)' }}>
+                    Bulan mulai berakhir di bulan {shock.startMonthMax}, sebelum akhir horizon (
+                    {snapshot.horizonMonths} bulan): event ini tidak akan muncul sesudahnya.
+                  </p>
+                )}
                 {unit !== '' && (
                   <RangeRow
                     title={`Besaran ${shock.label} (${unit})`}

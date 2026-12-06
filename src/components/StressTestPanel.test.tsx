@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../App';
 import { formatProbability } from '../engine/formatters';
-import { createDefaultStressConfig } from '../engine/stress/defaults';
+import { createDefaultStressConfig, getEffectiveStressConfig } from '../engine/stress/defaults';
 import { runStressTest } from '../engine/stress/run';
 import { parseWorkspaceFromJson, serializeWorkspaceToJson } from '../storage/db';
 import { useChronosStore } from '../store/useChronosStore';
@@ -68,9 +68,9 @@ describe('Stress Test sub-tab', () => {
     await openStressTab();
     await screen.findByTestId('deficit-probability', {}, { timeout: 4000 });
 
-    fireEvent.change(screen.getByLabelText('Probabilitas Pengeluaran mendadak (%)'), {
-      target: { value: '55' },
-    });
+    const probability = screen.getByLabelText('Probabilitas Pengeluaran mendadak (%)');
+    fireEvent.change(probability, { target: { value: '55' } });
+    fireEvent.blur(probability);
 
     const { workspace } = useChronosStore.getState();
     expect(workspace.stressTest?.userEdited).toBe(true);
@@ -128,14 +128,13 @@ describe('Stress Test sub-tab', () => {
 
   it('resets to defaults and restores the exploratory banner', async () => {
     await openStressTab();
-    fireEvent.change(screen.getByLabelText('Probabilitas Kehilangan pekerjaan (%)'), {
-      target: { value: '40' },
-    });
+    const probability = screen.getByLabelText('Probabilitas Kehilangan pekerjaan (%)');
+    fireEvent.change(probability, { target: { value: '40' } });
+    fireEvent.blur(probability);
     expect(useChronosStore.getState().workspace.stressTest?.userEdited).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: /Reset ke default/i }));
-    expect(useChronosStore.getState().workspace.stressTest?.userEdited).toBe(false);
-    expect(useChronosStore.getState().workspace.stressTest?.shocks[1].probabilityPct).toBe(10);
+    expect(useChronosStore.getState().workspace.stressTest).toBeUndefined();
     expect(
       await screen.findByText(/Hasil eksploratif: asumsi masih default/i)
     ).toBeInTheDocument();
@@ -145,8 +144,48 @@ describe('Stress Test sub-tab', () => {
     await openStressTab();
     const input = screen.getByLabelText('Jumlah iterasi');
     fireEvent.change(input, { target: { value: '100' } });
+    fireEvent.blur(input);
     expect(useChronosStore.getState().workspace.stressTest?.iterations).toBe(500);
     fireEvent.change(input, { target: { value: '50000' } });
+    fireEvent.blur(input);
     expect(useChronosStore.getState().workspace.stressTest?.iterations).toBe(10_000);
+  });
+
+  it('commits a typed number only on blur or Enter, so partial input never corrupts the range', async () => {
+    await openStressTab();
+    const max = screen.getByLabelText('Gaji saat ini (%) maks');
+    fireEvent.change(max, { target: { value: '1' } });
+    fireEvent.change(max, { target: { value: '13' } });
+    expect(useChronosStore.getState().workspace.stressTest).toBeUndefined();
+    fireEvent.change(max, { target: { value: '130' } });
+    fireEvent.blur(max);
+    expect(useChronosStore.getState().workspace.stressTest?.assumptions.incomePct).toEqual({
+      min: 85,
+      mode: 100,
+      max: 130,
+    });
+
+    const iterations = screen.getByLabelText('Jumlah iterasi');
+    fireEvent.change(iterations, { target: { value: '3' } });
+    expect((iterations as HTMLInputElement).value).toBe('3');
+    fireEvent.change(iterations, { target: { value: '3000' } });
+    fireEvent.keyDown(iterations, { key: 'Enter' });
+    expect(useChronosStore.getState().workspace.stressTest?.iterations).toBe(3000);
+  });
+
+  it('reset drops the saved config so defaults follow later changes to the data', async () => {
+    await openStressTab();
+    const iterations = screen.getByLabelText('Jumlah iterasi');
+    fireEvent.change(iterations, { target: { value: '800' } });
+    fireEvent.blur(iterations);
+    expect(useChronosStore.getState().workspace.stressTest?.iterations).toBe(800);
+
+    fireEvent.click(screen.getByRole('button', { name: /Reset ke default/i }));
+    expect(useChronosStore.getState().workspace.stressTest).toBeUndefined();
+
+    useChronosStore.getState().updateSnapshot({ baseMonthlyExpense: 9_000_000 });
+    const { workspace } = useChronosStore.getState();
+    const effective = getEffectiveStressConfig(workspace, workspace.scenarios[0]);
+    expect(effective.shocks[0].magnitude.mode).toBe(9_000_000);
   });
 });
