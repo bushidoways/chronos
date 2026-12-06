@@ -1,7 +1,7 @@
 {
   "name": "chronos-genesis",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Chronos V0.1 Genesis — Personal Decision Intelligence System (Local-first Financial & Parallel Timeline Simulator)",
   "type": "module",
   "scripts": {

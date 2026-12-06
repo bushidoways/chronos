@@ -23,18 +23,20 @@ function StatCard({
   value,
   note,
   testId,
+  title,
 }: {
   label: string;
   value: string;
   note?: string;
   testId?: string;
+  title?: string;
 }) {
   return (
     <div className="surface-subtle rounded-xl p-3">
       <div className="text-[10px] uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
         {label}
       </div>
-      <div data-testid={testId} className="font-mono-num mt-1 text-xl">
+      <div data-testid={testId} title={title} className="font-mono-num mt-1 text-xl">
         {value}
       </div>
       {note && (
@@ -249,7 +251,8 @@ export function StressResults({
             />
             <StatCard
               label="Tambahan kas awal"
-              value={formatIDR(active.extraBufferFor5Pct)}
+              value={formatCompactIDR(active.extraBufferFor5Pct)}
+              title={formatIDR(active.extraBufferFor5Pct)}
               note="agar risiko defisit ≤ 5%"
             />
             <StatCard
