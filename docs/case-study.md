@@ -1,9 +1,3 @@
-<!--
-DRAF AWAL. Struktur dan angka sudah benar (angka dikunci oleh src/engine/stress/caseStudy.test.ts
-dan src/engine/simulation.test.ts), tapi nadanya masih netral. Tulis ulang dengan suaramu sendiri
-sebelum dipakai buat melamar kerja.
--->
-
 # Studi kasus: apakah resign untuk pindah karier itu masuk akal?
 
 > Semua angka di sini berasal dari **data contoh fiktif** bawaan Chronos, bukan data keuangan siapa pun.

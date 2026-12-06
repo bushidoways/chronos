@@ -1,8 +1,3 @@
-<!--
-DRAF AWAL. Isi teknisnya sudah dicek terhadap kode. Tulis ulang paragraf pembuka dan bagian
-"Kenapa dibuat" dengan suaramu sendiri sebelum dipakai buat melamar kerja.
--->
-
 # Chronos
 
 **Personal Decision Intelligence.** Explore the future before you commit to it.
@@ -11,7 +6,7 @@ DRAF AWAL. Isi teknisnya sudah dicek terhadap kode. Tulis ulang paragraf pembuka
 > timelines with a deterministic integer-rupiah engine, finds switching points, and stress-tests each plan with a
 > seeded Monte Carlo that reports how often a plan runs out of money. No backend, no account, no AI required.
 
-**Demo:** `https://bushidoways.github.io/<nama-repo>/` *(isi setelah deploy pertama)*
+**Demo:** https://bushidoways.github.io/chronos/
 
 ![Proyeksi saldo tiga jalur](docs/img/timeline-chart.jpg)
 
@@ -71,7 +66,7 @@ npm run build    # output di dist/
 Untuk build di subpath (misalnya GitHub Pages), set `VITE_BASE`:
 
 ```bash
-VITE_BASE=/nama-repo/ npm run build
+VITE_BASE=/chronos/ npm run build
 ```
 
 Deploy otomatis lewat `.github/workflows/pages.yml`. Aktifkan **Settings → Pages → Source: GitHub Actions** di repo.
