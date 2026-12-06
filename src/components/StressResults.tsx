@@ -243,9 +243,9 @@ export function StressResults({
               note={`± ${formatProbability(active.deficitMarginOfError)} (galat simulasi)`}
             />
             <StatCard
-              label="Di bawah dana darurat"
+              label="Akhir di bawah dana darurat"
               value={formatProbability(active.belowReserveProbability)}
-              note="pernah di bawah target atau defisit"
+              note="saldo bulan terakhir di bawah target atau defisit"
             />
             <StatCard
               label="Tambahan kas awal"

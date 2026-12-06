@@ -75,7 +75,8 @@ export function runStressTest(
       histogram[month] += 1;
       firstDeficitMonths.push(month);
     }
-    if (sim.points.slice(1).some((p) => p.isBelowReserve || p.isDeficit)) {
+    const finalPoint = sim.points[horizon];
+    if (finalPoint && (finalPoint.isBelowReserve || finalPoint.isDeficit)) {
       belowReserveCount += 1;
     }
     shortfalls.push(Math.max(0, -sim.lowestBalance));

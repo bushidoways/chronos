@@ -259,7 +259,7 @@ export interface StressTestResult {
   deficitProbability: number;
   /** 95% margin of error of `deficitProbability` from simulation noise alone. */
   deficitMarginOfError: number;
-  /** Share of iterations that ever fell below the emergency reserve or into deficit. */
+  /** Share of iterations that end the horizon below the emergency reserve target or in deficit. */
   belowReserveProbability: number;
   band: SeededRangeBandPoint[];
   firstDeficitHistogram: Array<{ month: number; count: number }>;

@@ -77,6 +77,8 @@ describe('runStressTest', () => {
     expect(result.runwayPercentiles).toBeNull();
     expect(result.extraBufferFor5Pct).toBe(0);
     expect(result.deficitMarginOfError).toBe(0);
+    // a plan that ends above the emergency target is not 'below reserve' just because it started below it
+    expect(result.belowReserveProbability).toBe(0);
   });
 
   it('is reproducible from the seed, including after a JSON round-trip, and seed-sensitive', () => {
@@ -118,7 +120,8 @@ describe('runStressTest', () => {
     const total = result.firstDeficitHistogram.reduce((sum, h) => sum + h.count, 0);
     expect(total).toBe(Math.round(result.deficitProbability * 1000));
     expect(result.extraBufferFor5Pct).toBeGreaterThan(0);
-    expect(result.belowReserveProbability).toBeGreaterThanOrEqual(result.deficitProbability);
+    expect(result.belowReserveProbability).toBeGreaterThanOrEqual(0);
+    expect(result.belowReserveProbability).toBeLessThanOrEqual(1);
   });
 
   it('stays finite and within bounds on an empty (all-zero) workspace', () => {
