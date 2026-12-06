@@ -154,7 +154,7 @@ export function JsonTransferModal() {
             <div>
               <div className="text-xs font-bold">Ekspor Workspace Saat Ini</div>
               <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Skema `chronos.genesis.v0.1` · {workspace.scenarios.length} jalur
+                Skema `{workspace.schemaVersion}` · {workspace.scenarios.length} jalur
               </div>
             </div>
             <div className="flex items-center gap-2">

@@ -5,6 +5,7 @@ import {
   STRESS_SHOCK_KIND_LABEL,
   STRESS_SHOCK_UNIT,
 } from '../engine/stress/defaults';
+import { STRESS_PERCENT_MAX } from '../types/chronos';
 import type {
   FinancialSnapshot,
   StressConfig,
@@ -152,8 +153,17 @@ export function StressConfigEditor({
   };
 
   const { assumptions } = config;
-  const setAssumption = (key: keyof typeof assumptions, range: TriangularRange) =>
-    patch({ assumptions: { ...assumptions, [key]: range } });
+  const setAssumption = (key: keyof typeof assumptions, range: TriangularRange) => {
+    const bounded =
+      key === 'gapMonths'
+        ? range
+        : {
+            min: Math.min(STRESS_PERCENT_MAX, Math.max(0, range.min)),
+            mode: Math.min(STRESS_PERCENT_MAX, Math.max(0, range.mode)),
+            max: Math.min(STRESS_PERCENT_MAX, Math.max(0, range.max)),
+          };
+    patch({ assumptions: { ...assumptions, [key]: bounded } });
+  };
 
   return (
     <details open className="surface-subtle rounded-xl p-3 sm:p-4">

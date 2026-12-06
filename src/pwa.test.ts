@@ -92,4 +92,40 @@ describe('PWA assets are safe under a GitHub Pages subpath', () => {
     await pending;
     expect(deleted).toEqual(['chronos-genesis-v0.1.0']);
   });
+
+  it('serves navigations network-first so a new deploy is not hidden behind a stale index.html', async () => {
+    const listeners: Record<string, (e: unknown) => void> = {};
+    const self = {
+      registration: { scope: 'https://example.github.io/chronos/' },
+      location: { origin: 'https://example.github.io' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        listeners[type] = fn;
+      },
+    };
+    const stale = { status: 200, type: 'basic', clone: () => stale, tag: 'stale' };
+    const fresh = { status: 200, type: 'basic', clone: () => fresh, tag: 'fresh' };
+    let online = true;
+    const caches = {
+      match: async () => stale,
+      open: async () => ({ put: async () => undefined }),
+    };
+    const fetchFn = async () => {
+      if (!online) throw new Error('offline');
+      return fresh;
+    };
+    vm.runInNewContext(read('public/sw.js'), { self, caches, URL, Promise, fetch: fetchFn });
+    const request = {
+      method: 'GET',
+      mode: 'navigate',
+      url: 'https://example.github.io/chronos/',
+    };
+    const respond = async () => {
+      let out: Promise<unknown> = Promise.resolve();
+      listeners.fetch({ request, respondWith: (p: Promise<unknown>) => (out = p) });
+      return out;
+    };
+    expect(await respond()).toBe(fresh);
+    online = false;
+    expect(await respond()).toBe(stale);
+  });
 });

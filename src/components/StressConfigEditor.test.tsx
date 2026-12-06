@@ -47,3 +47,17 @@ describe('StressConfigEditor horizon hints', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('StressConfigEditor percent bounds', () => {
+  it('clamps a typed percent above 500 instead of saving it', () => {
+    const onChange = vi.fn();
+    const config = createDefaultStressConfig(snapshot);
+    render(
+      <StressConfigEditor config={config} snapshot={snapshot} onChange={onChange} onReset={vi.fn()} />
+    );
+    const max = screen.getByLabelText('Gaji saat ini (%) maks');
+    fireEvent.change(max, { target: { value: '99999' } });
+    fireEvent.blur(max);
+    expect(onChange.mock.calls.at(-1)?.[0].assumptions.incomePct.max).toBe(500);
+  });
+});

@@ -130,11 +130,18 @@ export const StressShockSchema = z
   });
 export type StressShock = z.infer<typeof StressShockSchema>;
 
+export const STRESS_PERCENT_MAX = 500;
+
+const PercentRangeSchema = TriangularRangeSchema.refine(
+  (r) => r.min >= 0 && r.max <= STRESS_PERCENT_MAX,
+  { message: `Persen harus di antara 0 dan ${STRESS_PERCENT_MAX}` }
+);
+
 export const StressAssumptionsSchema = z.object({
   /** Persen terhadap nilai sekarang (100 = tidak berubah). */
-  incomePct: TriangularRangeSchema,
-  expensePct: TriangularRangeSchema,
-  newSalaryPct: TriangularRangeSchema,
+  incomePct: PercentRangeSchema,
+  expensePct: PercentRangeSchema,
+  newSalaryPct: PercentRangeSchema,
   /** Tambahan (+/-) bulan jeda tanpa gaji di atas rencana tiap jalur; hanya berlaku pada fase gap_then_new. */
   gapMonths: TriangularRangeSchema,
 });
@@ -145,6 +152,8 @@ export const StressConfigSchema = z.object({
   assumptions: StressAssumptionsSchema,
   shocks: z.array(StressShockSchema).max(8),
   userEdited: z.boolean(),
+}).refine((c) => new Set(c.shocks.map((shock) => shock.id)).size === c.shocks.length, {
+  message: 'Id event krisis harus unik',
 });
 export type StressConfig = z.infer<typeof StressConfigSchema>;
 

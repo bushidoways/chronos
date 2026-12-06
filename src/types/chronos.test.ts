@@ -96,4 +96,20 @@ describe('stress config validation', () => {
       expect(shock.startMonthMax).toBeLessThanOrEqual(preset.snapshot.horizonMonths);
     }
   });
+
+  it('bounds percent assumptions to 0..500 so absurd imports are rejected', () => {
+    const preset = createCareerTransitionPreset();
+    const base = createDefaultStressConfig(preset.snapshot, preset.scenarios[1]);
+    const huge = { ...base.assumptions, incomePct: { min: 85, mode: 100, max: 100_000 } };
+    expect(StressConfigSchema.safeParse({ ...base, assumptions: huge }).success).toBe(false);
+    const negative = { ...base.assumptions, expensePct: { min: -5, mode: 100, max: 110 } };
+    expect(StressConfigSchema.safeParse({ ...base, assumptions: negative }).success).toBe(false);
+  });
+
+  it('rejects duplicate shock ids', () => {
+    const preset = createCareerTransitionPreset();
+    const base = createDefaultStressConfig(preset.snapshot, preset.scenarios[1]);
+    const dup = { ...base, shocks: [base.shocks[0], { ...base.shocks[1], id: base.shocks[0].id }] };
+    expect(StressConfigSchema.safeParse(dup).success).toBe(false);
+  });
 });
