@@ -1,0 +1,380 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="light"] {
+  --bg-canvas: #F6F5F1;
+  --bg-header-glass: rgba(246, 245, 241, 0.92);
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #EFEDE6;
+  --bg-recessed: #F6F5F1;
+  --bg-hover: #E7E4DB;
+  --border-subtle: #E2DFD6;
+  --border-strong: #C9C4B8;
+  --text-primary: #141413;
+  --text-secondary: #4D4B45;
+  --text-muted: #6C6960;
+  --accent: #141413;
+  --accent-ink: #FFFFFF;
+  --cta-bg: #141413;
+  --cta-ink: #FFFFFF;
+  --spotlight-tint: rgba(20, 20, 19, 0.035);
+  --status-danger: #BF3B22;
+  --status-danger-fill: #BF3B22;
+  --status-danger-bg: rgba(191, 59, 34, 0.09);
+  --status-warn: #8E5906;
+  --status-warn-bg: rgba(142, 89, 6, 0.10);
+  --status-safe: #1D6B50;
+  --status-safe-bg: rgba(29, 107, 80, 0.09);
+  --grid-dot: rgba(20, 20, 19, 0.11);
+  --shadow-elevated: 0 12px 32px -12px rgba(20, 20, 19, 0.18);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg-canvas: #0D0E0D;
+  --bg-header-glass: rgba(13, 14, 13, 0.92);
+  --bg-surface: #141514;
+  --bg-elevated: #1B1C1A;
+  --bg-recessed: #0D0E0D;
+  --bg-hover: #242623;
+  --border-subtle: #262825;
+  --border-strong: #3B3E39;
+  --text-primary: #EEEDE8;
+  --text-secondary: #A9A8A1;
+  --text-muted: #8D8C85;
+  --accent: #EEEDE8;
+  --accent-ink: #0D0E0D;
+  --cta-bg: #EEEDE8;
+  --cta-ink: #0D0E0D;
+  --spotlight-tint: rgba(238, 237, 232, 0.045);
+  --status-danger: #E86A50;
+  --status-danger-fill: #BF3B22;
+  --status-danger-bg: rgba(232, 106, 80, 0.13);
+  --status-warn: #E2A336;
+  --status-warn-bg: rgba(226, 163, 54, 0.13);
+  --status-safe: #3EB489;
+  --status-safe-bg: rgba(62, 180, 137, 0.13);
+  --grid-dot: rgba(238, 237, 232, 0.10);
+  --shadow-elevated: 0 18px 40px -12px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+button,
+a,
+label,
+select,
+input {
+  touch-action: manipulation;
+}
+
+.font-editorial {
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.015em;
+}
+
+.font-mono-num {
+  font-family:
+    'JetBrains Mono',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-field {
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 180ms ease, background-color 220ms ease;
+}
+
+.btn-tactile {
+  cursor: pointer;
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.btn-tactile:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.surface-subtle {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.header-glass {
+  background-color: var(--bg-header-glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom-pad {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.field-minimal {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  transition: border-color 150ms ease;
+}
+
+/* Prevent iOS Safari auto-zoom on touch devices when focusing inputs < 16px */
+@media (pointer: coarse), (max-width: 767px) {
+  .field-minimal,
+  input[type='text'],
+  input[type='number'],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.field-minimal:hover,
+.field-minimal:focus {
+  border-color: var(--text-primary);
+}
+
+.atlas-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.atlas-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    260px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    var(--spotlight-tint),
+    transparent 72%
+  );
+}
+
+.atlas-spotlight:hover::after {
+  opacity: 1;
+}
+
+.branch-tile {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition:
+    border-color 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
+}
+
+.branch-tile:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.branch-tile.is-selected {
+  border-color: var(--text-primary);
+  box-shadow: var(--shadow-elevated);
+}
+
+.tour-highlight-active {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--spotlight-tint);
+}
+
+/* Animated flow along active timeline curves */
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+.flow-path-active {
+  stroke-dasharray: 6 6;
+  animation: flowDash 2.2s linear infinite;
+}
+
+@keyframes subtlePulse {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}
+
+.node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: subtlePulse 2.4s ease-in-out infinite;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+/* Minimalist range input with generous mobile touch target */
+input[type='range'].chronos-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+
+input[type='range'].chronos-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+input[type='range'].chronos-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6.5px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 140ms ease;
+}
+
+input[type='range'].chronos-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+}
+
+input[type='range'].chronos-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+input[type='range'].chronos-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+@media (pointer: coarse) {
+  input[type='range'].chronos-slider {
+    height: 44px;
+  }
+
+  input[type='range'].chronos-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9.5px;
+  }
+
+  input[type='range'].chronos-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-spotlight::after {
+    display: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #141413 !important;
+  }
+
+  header,
+  aside,
+  main,
+  [role="region"],
+  .print-hidden {
+    display: none !important;
+  }
+
+  .chronos-modal-backdrop {
+    position: static !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+  }
+
+  .chronos-print-sheet {
+    max-height: none !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #141413 !important;
+  }
+}
