@@ -12,6 +12,7 @@ import { getScenarioColor, THEME_PALETTES } from '../theme/colors';
 import { AnimatedNumber } from './AnimatedNumber';
 import { EChartView } from './EChartView';
 import { InfoTip } from './InfoTip';
+import { StressTestPanel } from './StressTestPanel';
 
 export function TrajectoryZone() {
   const {
@@ -347,6 +348,7 @@ export function TrajectoryZone() {
     { id: 'compare', label: 'Komparasi' },
     { id: 'ledger', label: 'Ledger' },
     { id: 'tornado', label: 'Sensitivitas' },
+    { id: 'stress', label: 'Stress Test' },
   ];
 
   return (
@@ -399,7 +401,7 @@ export function TrajectoryZone() {
             )}
 
             <div
-              className="surface-subtle grid w-full grid-cols-4 rounded-full p-0.5 sm:inline-flex sm:w-auto"
+              className="surface-subtle grid w-full grid-cols-5 rounded-full p-0.5 sm:inline-flex sm:w-auto"
               role="tablist"
               aria-label="Mode tampilan proyeksi"
             >
@@ -817,6 +819,8 @@ export function TrajectoryZone() {
             </div>
           </div>
         )}
+
+        {trajectorySubTab === 'stress' && <StressTestPanel />}
 
         {trajectorySubTab === 'tornado' && activeScenario && (
           <div>

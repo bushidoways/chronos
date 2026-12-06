@@ -45,3 +45,10 @@ export function formatShortMonth(month: number): string {
   if (month === 0) return 'Bln 0';
   return `Bln ${month}`;
 }
+
+export function formatProbability(value: number): string {
+  return `${(value * 100).toLocaleString('id-ID', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}%`;
+}

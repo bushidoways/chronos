@@ -20,13 +20,14 @@ import type {
   IncomeSchedule,
   ScenarioSimulationResult,
   ScenarioStrategy,
+  StressConfig,
   TimelineEvent,
   TimelineScenario,
 } from '../types/chronos';
 
 export type ChronosTheme = 'dark' | 'light';
 export type ChronosTab = 'explorer' | 'sandbox' | 'compare' | 'ledger';
-export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado';
+export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado' | 'stress';
 
 export interface ToastNotice {
   id: number;
@@ -91,6 +92,7 @@ interface ChronosState {
   updateWorkspaceMeta: (patch: { title?: string; decisionQuestion?: string }) => void;
   updateSnapshot: (patch: Partial<FinancialSnapshot>) => void;
   updateIncomeSchedule: (patch: Partial<IncomeSchedule>) => void;
+  setStressConfig: (config: StressConfig) => void;
   updateScenarioMeta: (
     scenarioId: string,
     patch: Partial<Pick<TimelineScenario, 'name' | 'description' | 'colorKey' | 'monteCarloSeed'>>
@@ -410,6 +412,18 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
       scenarios: ws.scenarios.map((s) =>
         s.id === scenarioId ? { ...s, ...patch } : s
       ),
+    });
+  },
+
+  setStressConfig: (config) => {
+    const ws = get().workspace;
+    commitWorkspaceChange(set, get, {
+      ...ws,
+      schemaVersion: 'chronos.genesis.v0.2',
+      stressTest: {
+        ...config,
+        iterations: Math.min(10_000, Math.max(500, Math.round(config.iterations))),
+      },
     });
   },
 
