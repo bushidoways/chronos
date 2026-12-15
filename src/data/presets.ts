@@ -1,4 +1,5 @@
 import { roundRupiah } from '../engine/rounding';
+import { CURRENT_SCHEMA_VERSION } from '../types/chronos';
 import type { ChronosWorkspace, TimelineEvent } from '../types/chronos';
 
 export interface EventTemplate {
@@ -87,7 +88,7 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
 
 export function createCareerTransitionPreset(): ChronosWorkspace {
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: 'preset-career-transition',
     title: 'Transisi Karier Data Analytics',
     decisionQuestion:
@@ -196,7 +197,7 @@ export function createCareerTransitionPreset(): ChronosWorkspace {
 
 export function createBlankWorkspacePreset(): ChronosWorkspace {
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: `ws-${Date.now().toString(36)}`,
     title: 'Simulasi Keputusan Baru',
     decisionQuestion: 'Bandingkan beberapa pilihan finansial atau langkah karier Anda.',
@@ -279,7 +280,7 @@ export function createBlankWorkspacePreset(): ChronosWorkspace {
 
 export function createSmallBusinessPreset(): ChronosWorkspace {
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: 'preset-small-business',
     title: 'Rencana Buka Usaha Pertama',
     decisionQuestion:
@@ -385,7 +386,7 @@ export function createSmallBusinessPreset(): ChronosWorkspace {
 
 export function createMarriageAndHomePreset(): ChronosWorkspace {
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: 'preset-marriage-home',
     title: 'Persiapan Nikah & Rumah Pertama',
     decisionQuestion:
@@ -491,7 +492,7 @@ export function createMarriageAndHomePreset(): ChronosWorkspace {
 
 export function createResilienceStressPreset(): ChronosWorkspace {
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: 'preset-resilience-phk',
     title: 'Uji Ketahanan Dana Darurat & Jeda',
     decisionQuestion:
@@ -641,7 +642,7 @@ export function createPersonalizedWorkspace(
         : roundRupiah(Math.min(5_000_000, Math.max(1_500_000, safeIncome * 0.4)));
 
   return {
-    schemaVersion: 'chronos.genesis.v0.2',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     id: `ws-custom-${Date.now().toString(36)}`,
     title: input.title.trim() || 'Simulasi Keuangan Pribadi',
     decisionQuestion:

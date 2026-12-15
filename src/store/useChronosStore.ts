@@ -14,6 +14,7 @@ import {
   loadAllWorkspacesLocal,
   saveWorkspaceLocal,
 } from '../storage/db';
+import { CURRENT_SCHEMA_VERSION } from '../types/chronos';
 import type {
   ChronosWorkspace,
   FinancialSnapshot,
@@ -170,6 +171,7 @@ function commitWorkspaceChange(
 
   const stamped: ChronosWorkspace = {
     ...nextWorkspace,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
   };
   const simulations = simulateWorkspace(stamped.snapshot, stamped.scenarios);
@@ -420,7 +422,6 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
     const ws = get().workspace;
     commitWorkspaceChange(set, get, {
       ...ws,
-      schemaVersion: 'chronos.genesis.v0.2',
       stressTest: {
         ...config,
         iterations: Math.min(10_000, Math.max(500, Math.round(config.iterations))),

@@ -157,8 +157,77 @@ export const StressConfigSchema = z.object({
 });
 export type StressConfig = z.infer<typeof StressConfigSchema>;
 
+export const CURRENT_SCHEMA_VERSION = 'chronos.genesis.v0.3' as const;
+
+const RupiahSchema = z.number().int().min(-10_000_000_000_000).max(10_000_000_000_000);
+
+export const CalendarMonthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Bulan kalender harus berformat YYYY-MM' });
+
+export const ProjectionPointSchema = z.object({
+  month: z.number().int().min(0).max(60),
+  totalIncome: RupiahSchema,
+  totalExpense: RupiahSchema,
+  endingBalance: RupiahSchema,
+});
+export type ProjectionPoint = z.infer<typeof ProjectionPointSchema>;
+
+export const SeededRangeBandPointSchema = z.object({
+  month: z.number().int().min(0).max(60),
+  p10: RupiahSchema,
+  p50: RupiahSchema,
+  p90: RupiahSchema,
+});
+
+const ActualAmountSchema = z.number().int().min(0).max(1_000_000_000_000).nullable();
+
+export const DecisionActualSchema = z.object({
+  month: z.number().int().min(1).max(60),
+  income: ActualAmountSchema,
+  expense: ActualAmountSchema,
+});
+export type DecisionActual = z.infer<typeof DecisionActualSchema>;
+
+export const DecisionRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().min(1).max(100),
+    lockedAt: z.string().min(1),
+    startMonth: CalendarMonthSchema,
+    chosenScenarioId: z.string().min(1),
+    reasoning: z.string().max(1000),
+    frozenInputs: z.object({
+      snapshot: FinancialSnapshotSchema,
+      scenarios: z.array(TimelineScenarioSchema).min(1).max(6),
+      stressConfig: StressConfigSchema,
+    }),
+    projections: z.array(
+      z.object({ scenarioId: z.string().min(1), points: z.array(ProjectionPointSchema) })
+    ),
+    stressBand: z
+      .object({
+        band: z.array(SeededRangeBandPointSchema),
+        deficitProbability: z.number().min(0).max(1),
+      })
+      .nullable(),
+    engineVersion: z.string().max(60),
+    actuals: z.array(DecisionActualSchema),
+    lessons: z.string().max(2000),
+  })
+  .refine((d) => d.frozenInputs.scenarios.some((s) => s.id === d.chosenScenarioId), {
+    message: 'Jalur yang dipilih harus ada di input yang dibekukan',
+  })
+  .refine((d) => new Set(d.actuals.map((a) => a.month)).size === d.actuals.length, {
+    message: 'Bulan aktual tidak boleh dobel',
+  })
+  .refine((d) => d.actuals.every((a) => a.month <= d.frozenInputs.snapshot.horizonMonths), {
+    message: 'Bulan aktual melewati horizon',
+  });
+export type DecisionRecord = z.infer<typeof DecisionRecordSchema>;
+
 export const ChronosWorkspaceSchema = z.object({
-  schemaVersion: z.enum(['chronos.genesis.v0.1', 'chronos.genesis.v0.2']),
+  schemaVersion: z.enum(['chronos.genesis.v0.1', 'chronos.genesis.v0.2', CURRENT_SCHEMA_VERSION]),
   id: z.string().min(1),
   title: z.string().min(1).max(100),
   decisionQuestion: z.string().max(240),
@@ -167,6 +236,13 @@ export const ChronosWorkspaceSchema = z.object({
   snapshot: FinancialSnapshotSchema,
   scenarios: z.array(TimelineScenarioSchema).min(1).max(6),
   stressTest: StressConfigSchema.optional(),
+  decisions: z
+    .array(DecisionRecordSchema)
+    .max(12)
+    .refine((list) => new Set(list.map((d) => d.id)).size === list.length, {
+      message: 'Id keputusan harus unik',
+    })
+    .optional(),
 });
 
 export type ChronosWorkspace = z.infer<typeof ChronosWorkspaceSchema>;
