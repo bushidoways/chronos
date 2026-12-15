@@ -13,6 +13,7 @@ import { AnimatedNumber } from './AnimatedNumber';
 import { EChartView } from './EChartView';
 import { InfoTip } from './InfoTip';
 import { StressTestPanel } from './StressTestPanel';
+import { BlackboxPanel } from './BlackboxPanel';
 
 export function TrajectoryZone() {
   const {
@@ -349,6 +350,7 @@ export function TrajectoryZone() {
     { id: 'ledger', label: 'Ledger' },
     { id: 'tornado', label: 'Sensitivitas' },
     { id: 'stress', label: 'Stress Test' },
+    { id: 'blackbox', label: 'Blackbox' },
   ];
 
   return (
@@ -821,6 +823,8 @@ export function TrajectoryZone() {
         )}
 
         {trajectorySubTab === 'stress' && <StressTestPanel />}
+
+        {trajectorySubTab === 'blackbox' && <BlackboxPanel />}
 
         {trajectorySubTab === 'tornado' && activeScenario && (
           <div>
