@@ -63,6 +63,16 @@ export function JsonTransferModal() {
       setSuccess(null);
       return;
     }
+    const { savedWorkspaces, workspace: current } = useChronosStore.getState();
+    const target = [current, ...savedWorkspaces].find((w) => w.id === parsed.data.id);
+    if (
+      (target?.decisions?.length ?? 0) > 0 &&
+      !window.confirm(
+        'Workspace ini sudah punya keputusan yang dikunci. Impor akan menimpanya. Lanjutkan?'
+      )
+    ) {
+      return;
+    }
     importWorkspaceData(parsed.data);
     setError(null);
     setSuccess(
