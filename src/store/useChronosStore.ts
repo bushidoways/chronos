@@ -30,7 +30,7 @@ import type {
 
 export type ChronosTheme = 'dark' | 'light';
 export type ChronosTab = 'explorer' | 'sandbox' | 'compare' | 'ledger';
-export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado' | 'stress';
+export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado' | 'stress' | 'blackbox';
 
 export interface ToastNotice {
   id: number;

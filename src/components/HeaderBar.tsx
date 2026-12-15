@@ -4,6 +4,7 @@ import {
   FileText,
   FolderOpen,
   HelpCircle,
+  Lock,
   Redo2,
   RotateCcw,
   SlidersHorizontal,
@@ -27,6 +28,7 @@ export function HeaderBar() {
     setJsonModalOpen,
     setQuickStartOpen,
     setReportModalOpen,
+    setLockDecisionOpen,
     undo,
     redo,
     startTour,
@@ -283,6 +285,19 @@ export function HeaderBar() {
           >
             <HelpCircle className="h-3.5 w-3.5" />
             <span>Panduan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLockDecisionOpen(true)}
+            className="btn-tactile hidden min-h-[38px] items-center justify-center gap-1.5 rounded-full border px-3 text-xs font-medium lg:inline-flex"
+            style={{
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>Kunci keputusan</span>
           </button>
 
           <button

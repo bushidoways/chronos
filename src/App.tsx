@@ -11,6 +11,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { JsonTransferModal } from './components/JsonTransferModal';
 import { OnboardingBanner, OnboardingTour } from './components/OnboardingTour';
 import { QuickStartModal } from './components/QuickStartModal';
+import { LockDecisionModal } from './components/LockDecisionModal';
 import { ReportModal } from './components/ReportModal';
 import { ToastRegion } from './components/ToastRegion';
 import { TrajectoryZone } from './components/TrajectoryZone';
@@ -197,6 +198,7 @@ export function App() {
         <JsonTransferModal />
         <QuickStartModal />
         <ReportModal />
+        <LockDecisionModal />
         <ToastRegion />
       </div>
     </MotionConfig>
