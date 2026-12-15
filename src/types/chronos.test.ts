@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { createCareerTransitionPreset } from '../data/presets';
+import {
+  createBlankWorkspacePreset,
+  createCareerTransitionPreset,
+  createMarriageAndHomePreset,
+  createResilienceStressPreset,
+  createSmallBusinessPreset,
+} from '../data/presets';
 import { simulateWorkspace } from '../engine/simulation';
 import { createDefaultStressConfig } from '../engine/stress/defaults';
 import { parseWorkspaceFromJson, serializeWorkspaceToJson } from '../storage/db';
-import { StressConfigSchema, TriangularRangeSchema } from './chronos';
+import {
+  ChronosWorkspaceSchema,
+  StressConfigSchema,
+  TriangularRangeSchema,
+  type ChronosWorkspace,
+} from './chronos';
 
 function endingBalances(ws = createCareerTransitionPreset()) {
   const sims = simulateWorkspace(ws.snapshot, ws.scenarios);
@@ -111,5 +122,94 @@ describe('stress config validation', () => {
     const base = createDefaultStressConfig(preset.snapshot, preset.scenarios[1]);
     const dup = { ...base, shocks: [base.shocks[0], { ...base.shocks[1], id: base.shocks[0].id }] };
     expect(StressConfigSchema.safeParse(dup).success).toBe(false);
+  });
+});
+
+function makeDecision(ws: ChronosWorkspace, overrides: Record<string, unknown> = {}) {
+  const scenario = ws.scenarios[0];
+  return {
+    id: 'dec-1',
+    title: 'Pindah karier',
+    lockedAt: '2026-12-01T09:00:00.000Z',
+    startMonth: '2027-01',
+    chosenScenarioId: scenario.id,
+    reasoning: 'Alasan fiktif.',
+    frozenInputs: {
+      snapshot: ws.snapshot,
+      scenarios: [scenario],
+      stressConfig: createDefaultStressConfig(ws.snapshot, scenario),
+    },
+    projections: [
+      {
+        scenarioId: scenario.id,
+        points: [
+          { month: 0, totalIncome: 0, totalExpense: 0, endingBalance: 20_000_000 },
+          { month: 1, totalIncome: 10_000_000, totalExpense: 6_000_000, endingBalance: 24_000_000 },
+        ],
+      },
+    ],
+    stressBand: {
+      band: [{ month: 1, p10: 22_000_000, p50: 24_000_000, p90: 26_000_000 }],
+      deficitProbability: 0.1,
+    },
+    engineVersion: '0.3.0+test',
+    actuals: [{ month: 1, income: 5_000_000, expense: null }],
+    lessons: '',
+    ...overrides,
+  };
+}
+
+describe('workspace schema v0.3 with decisions', () => {
+  const presets = [
+    createCareerTransitionPreset,
+    createBlankWorkspacePreset,
+    createSmallBusinessPreset,
+    createMarriageAndHomePreset,
+    createResilienceStressPreset,
+  ];
+
+  it('parses every preset written as v0.2 (stored-data regression)', () => {
+    for (const create of presets) {
+      const stored = { ...create(), schemaVersion: 'chronos.genesis.v0.2', decisions: undefined };
+      expect(ChronosWorkspaceSchema.safeParse(stored).success).toBe(true);
+    }
+  });
+
+  it('parses a v0.3 workspace with a decision and round-trips it through JSON', () => {
+    const ws = createBlankWorkspacePreset();
+    const withDecision = {
+      ...ws,
+      schemaVersion: 'chronos.genesis.v0.3',
+      decisions: [makeDecision(ws)],
+    } as unknown as ChronosWorkspace;
+    const parsed = parseWorkspaceFromJson(serializeWorkspaceToJson(withDecision));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.data.decisions).toEqual(withDecision.decisions);
+  });
+
+  it('rejects invalid decisions', () => {
+    const ws = createBlankWorkspacePreset();
+    const parse = (decisions: unknown[]) =>
+      ChronosWorkspaceSchema.safeParse({ ...ws, schemaVersion: 'chronos.genesis.v0.3', decisions })
+        .success;
+    expect(parse([makeDecision(ws)])).toBe(true);
+    expect(parse([makeDecision(ws, { startMonth: '2027-13' })])).toBe(false);
+    expect(parse([makeDecision(ws, { actuals: [{ month: 1, income: -1, expense: null }] })])).toBe(false);
+    expect(
+      parse([
+        makeDecision(ws, {
+          actuals: [
+            { month: 1, income: 1, expense: 1 },
+            { month: 1, income: 2, expense: 2 },
+          ],
+        }),
+      ])
+    ).toBe(false);
+    expect(
+      parse([makeDecision(ws, { actuals: [{ month: ws.snapshot.horizonMonths + 1, income: 1, expense: 1 }] })])
+    ).toBe(false);
+    expect(parse([makeDecision(ws, { chosenScenarioId: 'missing' })])).toBe(false);
+    expect(parse(Array.from({ length: 13 }, (_, i) => makeDecision(ws, { id: `dec-${i}` })))).toBe(false);
+    expect(parse([makeDecision(ws), makeDecision(ws)])).toBe(false);
   });
 });

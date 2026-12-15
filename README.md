@@ -23,6 +23,7 @@ seberapa kuat rencana itu kalau keadaan memburuk. Fondasinya matematika yang bis
 - **Switching point.** Modal minimum agar jalur tidak pernah negatif, gaji baru yang membuat dua jalur impas, dan masa jeda tanpa gaji terpanjang yang masih aman.
 - **Analisis sensitivitas** berbentuk diagram tornado.
 - **Stress test.** Atur rentang asumsi dan event krisis, lalu lihat probabilitas defisit tiap jalur, rentang saldo P10/P50/P90, kapan defisit pertama terjadi, dan berapa kas tambahan yang dibutuhkan agar risikonya turun ke 5%.
+- **Decision Blackbox.** Kunci keputusan beserta proyeksinya, lalu isi pemasukan dan pengeluaran yang benar-benar terjadi tiap bulan. Chronos menunjukkan selisih saldo, seberapa jauh asumsi pemasukan dan pengeluaran meleset (WAPE dan bias), dan berapa bulan saldo aktual masih di dalam pita P10–P90 stress test. Proyeksi yang dikunci tidak ikut berubah walau workspace diedit.
 - **Lokal penuh.** Data tersimpan di IndexedDB, bisa diekspor dan diimpor sebagai JSON, dan dilengkapi service worker untuk mode offline.
 
 ![Ringkasan stress test](docs/img/stress-summary.jpg)
@@ -95,7 +96,7 @@ React 19, TypeScript, Vite, Tailwind CSS 4, Zustand, Zod, Dexie, Apache ECharts,
 
 ## Roadmap
 
-Visi lengkap ada di [docs/vision.md](docs/vision.md). Yang belum dikerjakan: anggaran waktu mingguan (Time Economy), pencatatan keputusan dan evaluasi proyeksi terhadap kenyataan (Decision Blackbox), pencarian mundur dari target (Reverse Engineering), dan aplikasi desktop.
+Visi lengkap ada di [docs/vision.md](docs/vision.md). Yang belum dikerjakan: anggaran waktu mingguan (Time Economy), pencarian mundur dari target (Reverse Engineering), dan aplikasi desktop.
 
 ## Lisensi
 

@@ -97,7 +97,7 @@ describe('Stress Test sub-tab', () => {
     };
     store.setStressConfig(config);
     expect(useChronosStore.getState().workspace.stressTest).toEqual(config);
-    expect(useChronosStore.getState().workspace.schemaVersion).toBe('chronos.genesis.v0.2');
+    expect(useChronosStore.getState().workspace.schemaVersion).toBe('chronos.genesis.v0.3');
 
     useChronosStore.getState().undo();
     expect(useChronosStore.getState().workspace.stressTest).toBeUndefined();

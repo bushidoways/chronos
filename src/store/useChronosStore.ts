@@ -14,8 +14,11 @@ import {
   loadAllWorkspacesLocal,
   saveWorkspaceLocal,
 } from '../storage/db';
+import { createDecisionRecord, type LockDecisionInput } from '../engine/blackbox/freeze';
+import { ChronosWorkspaceSchema, CURRENT_SCHEMA_VERSION } from '../types/chronos';
 import type {
   ChronosWorkspace,
+  DecisionRecord,
   FinancialSnapshot,
   IncomeSchedule,
   ScenarioSimulationResult,
@@ -27,7 +30,7 @@ import type {
 
 export type ChronosTheme = 'dark' | 'light';
 export type ChronosTab = 'explorer' | 'sandbox' | 'compare' | 'ledger';
-export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado' | 'stress';
+export type TrajectorySubTab = 'chart' | 'compare' | 'ledger' | 'tornado' | 'stress' | 'blackbox';
 
 export interface ToastNotice {
   id: number;
@@ -36,6 +39,8 @@ export interface ToastNotice {
 }
 
 const MAX_HISTORY_ENTRIES = 20;
+const MAX_DECISIONS = 12;
+const MAX_TITLE_LENGTH = 100;
 
 interface ChronosState {
   workspace: ChronosWorkspace;
@@ -80,6 +85,16 @@ interface ChronosState {
   setJsonModalOpen: (open: boolean) => void;
   setQuickStartOpen: (open: boolean) => void;
   setReportModalOpen: (open: boolean) => void;
+  lockDecisionOpen: boolean;
+  setLockDecisionOpen: (open: boolean) => void;
+  lockDecision: (input: Omit<LockDecisionInput, 'workspace' | 'now' | 'id'>) => string | null;
+  updateDecisionActual: (
+    decisionId: string,
+    month: number,
+    patch: { income?: number | null; expense?: number | null }
+  ) => void;
+  updateDecisionNotes: (decisionId: string, patch: { title?: string; lessons?: string }) => void;
+  deleteDecision: (decisionId: string) => void;
   showToast: (message: string, tone?: ToastNotice['tone']) => void;
   clearToast: () => void;
   undo: () => void;
@@ -170,6 +185,7 @@ function commitWorkspaceChange(
 
   const stamped: ChronosWorkspace = {
     ...nextWorkspace,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
   };
   const simulations = simulateWorkspace(stamped.snapshot, stamped.scenarios);
@@ -224,6 +240,20 @@ function commitWorkspaceChange(
   });
 }
 
+function updateDecision(
+  set: (partial: Partial<ChronosState>) => void,
+  get: () => ChronosState,
+  decisionId: string,
+  change: (decision: DecisionRecord) => DecisionRecord
+) {
+  const ws = get().workspace;
+  if (!ws.decisions?.some((d) => d.id === decisionId)) return;
+  commitWorkspaceChange(set, get, {
+    ...ws,
+    decisions: ws.decisions.map((d) => (d.id === decisionId ? change(d) : d)),
+  });
+}
+
 function getInitialTourBannerDismissed(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -262,6 +292,7 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
   jsonModalOpen: false,
   quickStartOpen: false,
   reportModalOpen: false,
+  lockDecisionOpen: false,
   tourActive: false,
   tourStep: 0,
   tourBannerDismissed: getInitialTourBannerDismissed(),
@@ -321,6 +352,79 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
   setJsonModalOpen: (jsonModalOpen) => set({ jsonModalOpen }),
   setQuickStartOpen: (quickStartOpen) => set({ quickStartOpen }),
   setReportModalOpen: (reportModalOpen) => set({ reportModalOpen }),
+  setLockDecisionOpen: (lockDecisionOpen) => set({ lockDecisionOpen }),
+
+  lockDecision: (input) => {
+    const ws = get().workspace;
+    if ((ws.decisions?.length ?? 0) >= MAX_DECISIONS) {
+      get().showToast(`Maksimal ${MAX_DECISIONS} keputusan per workspace`, 'warn');
+      return null;
+    }
+    // Presets keep a fixed id and get reloaded by the tour and the header, so a real
+    // decision locked there would be overwritten: move it to a copy first.
+    const isPreset = ws.isExampleData || ws.id.startsWith('preset-');
+    const suffix = ' (salinan)';
+    const target: ChronosWorkspace = isPreset
+      ? {
+          ...ws,
+          id: `ws-${Date.now().toString(36)}`,
+          title: `${ws.title.slice(0, MAX_TITLE_LENGTH - suffix.length)}${suffix}`,
+          isExampleData: false,
+          decisions: [],
+        }
+      : ws;
+    const record = createDecisionRecord({ ...input, workspace: target, now: new Date() });
+    const next: ChronosWorkspace = { ...target, decisions: [...(target.decisions ?? []), record] };
+    // A workspace that fails the schema is dropped on the next load, so never save one.
+    if (!ChronosWorkspaceSchema.safeParse({ ...next, schemaVersion: CURRENT_SCHEMA_VERSION }).success) {
+      get().showToast('Keputusan tidak bisa dikunci karena datanya tidak valid', 'warn');
+      return null;
+    }
+    commitWorkspaceChange(
+      set,
+      get,
+      next,
+      undefined,
+      isPreset
+        ? {
+            toastMessage: 'Keputusan dikunci di salinan workspace supaya tidak tertimpa studi kasus',
+            toastTone: 'neutral',
+          }
+        : { toastMessage: 'Keputusan dikunci', toastTone: 'safe' }
+    );
+    return record.id;
+  },
+
+  updateDecisionActual: (decisionId, month, patch) => {
+    updateDecision(set, get, decisionId, (decision) => {
+      const current = decision.actuals.find((a) => a.month === month);
+      const next = {
+        month,
+        income: patch.income !== undefined ? patch.income : (current?.income ?? null),
+        expense: patch.expense !== undefined ? patch.expense : (current?.expense ?? null),
+      };
+      const others = decision.actuals.filter((a) => a.month !== month);
+      const actuals =
+        next.income === null && next.expense === null ? others : [...others, next];
+      return { ...decision, actuals: actuals.sort((a, b) => a.month - b.month) };
+    });
+  },
+
+  updateDecisionNotes: (decisionId, patch) => {
+    updateDecision(set, get, decisionId, (decision) => ({
+      ...decision,
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.lessons !== undefined ? { lessons: patch.lessons } : {}),
+    }));
+  },
+
+  deleteDecision: (decisionId) => {
+    const ws = get().workspace;
+    commitWorkspaceChange(set, get, {
+      ...ws,
+      decisions: (ws.decisions ?? []).filter((d) => d.id !== decisionId),
+    });
+  },
   showToast: (message, tone = 'safe') =>
     set({ toast: { id: Date.now(), message, tone } }),
   clearToast: () => set({ toast: null }),
@@ -420,7 +524,6 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
     const ws = get().workspace;
     commitWorkspaceChange(set, get, {
       ...ws,
-      schemaVersion: 'chronos.genesis.v0.2',
       stressTest: {
         ...config,
         iterations: Math.min(10_000, Math.max(500, Math.round(config.iterations))),
