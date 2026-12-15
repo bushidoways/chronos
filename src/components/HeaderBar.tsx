@@ -160,7 +160,17 @@ export function HeaderBar() {
                           <button
                             type="button"
                             aria-label={`Hapus workspace ${item.title}`}
-                            onClick={() => deleteSavedWorkspace(item.id)}
+                            onClick={() => {
+                              if (
+                                (item.decisions?.length ?? 0) > 0 &&
+                                !window.confirm(
+                                  'Workspace ini berisi keputusan yang dikunci beserta data aktualnya. Hapus permanen?'
+                                )
+                              ) {
+                                return;
+                              }
+                              deleteSavedWorkspace(item.id);
+                            }}
                             className="rounded p-1.5"
                             style={{ color: 'var(--text-muted)' }}
                           >

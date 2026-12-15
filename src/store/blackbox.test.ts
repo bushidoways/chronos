@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getEffectiveStressConfig } from '../engine/stress/defaults';
+import { ChronosWorkspaceSchema } from '../types/chronos';
 import { useChronosStore } from './useChronosStore';
 
 function lock(reasoning = 'Alasan fiktif.') {
@@ -94,5 +95,34 @@ describe('decision store actions', () => {
     expect(decisionsOf()).toHaveLength(0);
     useChronosStore.getState().undo();
     expect(decisionsOf().map((d) => d.id)).toEqual([id]);
+  });
+
+  it('locking an extreme but schema-valid snapshot keeps the workspace loadable', () => {
+    useChronosStore.getState().createNewBlankWorkspace();
+    useChronosStore.getState().updateSnapshot({
+      initialSavings: 10_000_000_000_000,
+      baseMonthlyIncome: 1_000_000_000_000,
+      horizonMonths: 60,
+      annualIncomeGrowthPct: 50,
+    });
+    expect(ChronosWorkspaceSchema.safeParse(useChronosStore.getState().workspace).success).toBe(true);
+    expect(lock()).not.toBeNull();
+    expect(ChronosWorkspaceSchema.safeParse(useChronosStore.getState().workspace).success).toBe(true);
+  });
+
+  it('refuses a lock whose workspace would fail to load again', () => {
+    useChronosStore.getState().createNewBlankWorkspace();
+    const { workspace } = useChronosStore.getState();
+    const id = useChronosStore.getState().lockDecision({
+      chosenScenarioId: workspace.scenarios[0].id,
+      title: 'x'.repeat(101),
+      reasoning: '',
+      startMonth: '2026-09',
+      stressConfig: getEffectiveStressConfig(workspace, workspace.scenarios[0]),
+      stressResult: null,
+    });
+    expect(id).toBeNull();
+    expect(decisionsOf()).toHaveLength(0);
+    expect(useChronosStore.getState().toast?.tone).toBe('warn');
   });
 });

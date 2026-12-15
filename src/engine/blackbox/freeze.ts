@@ -9,6 +9,12 @@ import type {
 import { CHRONOS_ROUNDING_SPEC } from '../rounding';
 import { simulateWorkspace } from '../simulation';
 
+// crypto.randomUUID only exists in secure contexts; plain-http LAN testing lacks it.
+function newId(): string {
+  if (typeof crypto?.randomUUID === 'function') return crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export const ENGINE_VERSION = `${appVersion}+${CHRONOS_ROUNDING_SPEC.id}`;
 
 export interface LockDecisionInput {
@@ -32,7 +38,7 @@ export function createDecisionRecord(input: LockDecisionInput): DecisionRecord {
   const simulations = simulateWorkspace(workspace.snapshot, workspace.scenarios);
 
   return {
-    id: input.id ?? `dec-${crypto.randomUUID()}`,
+    id: input.id ?? `dec-${newId()}`,
     title: input.title,
     lockedAt: input.now.toISOString(),
     startMonth: input.startMonth,

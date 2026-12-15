@@ -15,7 +15,7 @@ import {
   saveWorkspaceLocal,
 } from '../storage/db';
 import { createDecisionRecord, type LockDecisionInput } from '../engine/blackbox/freeze';
-import { CURRENT_SCHEMA_VERSION } from '../types/chronos';
+import { ChronosWorkspaceSchema, CURRENT_SCHEMA_VERSION } from '../types/chronos';
 import type {
   ChronosWorkspace,
   DecisionRecord,
@@ -374,10 +374,16 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
         }
       : ws;
     const record = createDecisionRecord({ ...input, workspace: target, now: new Date() });
+    const next: ChronosWorkspace = { ...target, decisions: [...(target.decisions ?? []), record] };
+    // A workspace that fails the schema is dropped on the next load, so never save one.
+    if (!ChronosWorkspaceSchema.safeParse({ ...next, schemaVersion: CURRENT_SCHEMA_VERSION }).success) {
+      get().showToast('Keputusan tidak bisa dikunci karena datanya tidak valid', 'warn');
+      return null;
+    }
     commitWorkspaceChange(
       set,
       get,
-      { ...target, decisions: [...(target.decisions ?? []), record] },
+      next,
       undefined,
       isPreset
         ? {

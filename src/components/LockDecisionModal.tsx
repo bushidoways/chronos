@@ -77,6 +77,8 @@ export function LockDecisionModal() {
         setTrajectorySubTab('blackbox');
         setLockDecisionOpen(false);
       }
+    } catch {
+      showToast('Keputusan gagal dikunci. Coba lagi, data yang ada tidak berubah.', 'warn');
     } finally {
       busyRef.current = false;
       setBusy(false);

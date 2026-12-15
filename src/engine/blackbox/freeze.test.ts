@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCareerTransitionPreset } from '../../data/presets';
 import { DecisionRecordSchema } from '../../types/chronos';
 import { simulateWorkspace } from '../simulation';
@@ -23,6 +23,10 @@ function makeInput(overrides: Partial<LockDecisionInput> = {}): LockDecisionInpu
 }
 
 describe('createDecisionRecord', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('freezes projections for every scenario', () => {
     const input = makeInput();
     const record = createDecisionRecord(input);
@@ -73,6 +77,15 @@ describe('createDecisionRecord', () => {
     const input = makeInput();
     expect(createDecisionRecord(input).id).not.toBe(createDecisionRecord(input).id);
     expect(createDecisionRecord({ ...input, id: 'dec-fixed' }).id).toBe('dec-fixed');
+  });
+
+  it('still generates distinct ids where crypto.randomUUID is missing (plain-http LAN)', () => {
+    vi.stubGlobal('crypto', {});
+    const input = makeInput();
+    const a = createDecisionRecord(input).id;
+    const b = createDecisionRecord(input).id;
+    expect(a).toMatch(/^dec-/);
+    expect(a).not.toBe(b);
   });
 
   it('produces a record that passes DecisionRecordSchema', () => {

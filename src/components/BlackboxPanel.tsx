@@ -13,6 +13,11 @@ import { EChartView } from './EChartView';
 const MAX_ACTUAL = 1_000_000_000_000;
 const NEUTRAL_BIAS = 0.005;
 
+/** ECharts passes undefined for null points, so months without an actual must not become "RpNaN". */
+export function formatTooltipAmount(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? formatIDR(value) : '–';
+}
+
 /** Empty, non-numeric or negative input means "not filled", never zero. */
 function parseAmount(raw: string): number | null {
   const value = Number(raw);
@@ -177,7 +182,7 @@ function DecisionView({ decision }: { decision: DecisionRecord }) {
     const chosenColor = getScenarioColor(theme, chosen.colorKey).stroke;
     return {
       backgroundColor: 'transparent',
-      tooltip: { trigger: 'axis', confine: true, valueFormatter: (v: number) => formatIDR(v) },
+      tooltip: { trigger: 'axis', confine: true, valueFormatter: formatTooltipAmount },
       legend: { bottom: 0, textStyle: { color: palette.textSecondary, fontSize: 10.5 } },
       grid: { top: 16, right: 12, bottom: 34, left: 6, containLabel: true },
       xAxis: {

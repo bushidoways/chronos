@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { getEffectiveStressConfig } from '../engine/stress/defaults';
 import { useChronosStore } from '../store/useChronosStore';
+import { formatTooltipAmount } from './BlackboxPanel';
 
 async function openBlackboxTab() {
   render(<App />);
@@ -124,5 +125,11 @@ describe('Blackbox sub-tab', () => {
     useChronosStore.getState().createNewBlankWorkspace();
     await openBlackboxTab();
     expect(screen.getByText('Belum ada keputusan yang dikunci.')).toBeInTheDocument();
+  });
+
+  it('formats chart tooltip values without NaN for months that have no actual', () => {
+    expect(formatTooltipAmount(undefined)).toBe('–');
+    expect(formatTooltipAmount(null)).toBe('–');
+    expect(formatTooltipAmount(1_500_000)).toMatch(/1\.500\.000/);
   });
 });

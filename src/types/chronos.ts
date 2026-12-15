@@ -159,7 +159,9 @@ export type StressConfig = z.infer<typeof StressConfigSchema>;
 
 export const CURRENT_SCHEMA_VERSION = 'chronos.genesis.v0.3' as const;
 
-const RupiahSchema = z.number().int().min(-10_000_000_000_000).max(10_000_000_000_000);
+// Projected balances can outgrow the snapshot's own input caps (60 months of growth), so only
+// require a safe integer: a tighter bound would make a locked workspace fail to load.
+const RupiahSchema = z.number().int().safe();
 
 export const CalendarMonthSchema = z
   .string()

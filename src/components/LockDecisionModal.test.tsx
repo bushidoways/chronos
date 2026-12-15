@@ -72,4 +72,21 @@ describe('Lock decision dialog', () => {
     expect(copiesWithDecisions()).toHaveLength(1);
     expect(useChronosStore.getState().workspace.decisions).toHaveLength(1);
   });
+
+  it('reports a failed lock instead of hanging silently', async () => {
+    await openLockDialog();
+    act(() => {
+      useChronosStore.setState({
+        lockDecision: () => {
+          throw new Error('boom');
+        },
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kunci' }));
+    await waitFor(() => expect(useChronosStore.getState().toast?.tone).toBe('warn'), {
+      timeout: 4000,
+    });
+    expect(useChronosStore.getState().toast?.message).toMatch(/gagal dikunci/i);
+    expect(screen.getByRole('button', { name: 'Kunci' })).toBeEnabled();
+  });
 });
