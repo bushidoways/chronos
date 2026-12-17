@@ -123,6 +123,16 @@ export function parseWorkspaceFromJson(rawText: string):
   return { ok: true, data: parsed.data };
 }
 
+/**
+ * Quote a CSV text cell. Cells starting with = + - @ (or tab / CR) are
+ * prefixed with an apostrophe so Excel / Google Sheets show them as text
+ * instead of running them as formulas (CSV / formula injection).
+ */
+export function escapeCsvText(val: string): string {
+  const safe = /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
 export function buildLedgerCsv(result: ScenarioSimulationResult): string {
   const header = [
     'Bulan',
@@ -141,7 +151,6 @@ export function buildLedgerCsv(result: ScenarioSimulationResult): string {
     'Catatan',
   ].join(',');
 
-  const escapeCsv = (val: string) => `"${val.replaceAll('"', '""')}"`;
 
   const rows = result.points.map((pt) =>
     [
@@ -158,7 +167,7 @@ export function buildLedgerCsv(result: ScenarioSimulationResult): string {
       pt.endingBalance,
       pt.emergencyTarget,
       pt.status,
-      escapeCsv(pt.causeNote),
+      escapeCsvText(pt.causeNote),
     ].join(',')
   );
 
