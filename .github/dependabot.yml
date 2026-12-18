@@ -1,0 +1,7 @@
+# PR otomatis tiap minggu untuk update dependency npm (termasuk perbaikan keamanan).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
