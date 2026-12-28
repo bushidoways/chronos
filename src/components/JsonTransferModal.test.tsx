@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getEffectiveStressConfig } from '../engine/stress/defaults';
-import { serializeWorkspaceToJson } from '../storage/db';
+import { MAX_IMPORT_BYTES, serializeWorkspaceToJson } from '../storage/db';
 import { useChronosStore } from '../store/useChronosStore';
 import { JsonTransferModal } from './JsonTransferModal';
 
@@ -41,11 +41,34 @@ describe('JSON import over locked decisions', () => {
     expect(useChronosStore.getState().jsonModalOpen).toBe(true);
   });
 
-  it('imports without asking when there are no decisions', () => {
+  it('asks before overwriting the user\'s own workspace even without decisions', () => {
+    const ws = useChronosStore.getState().workspace;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    importJson(serializeWorkspaceToJson({ ...ws, title: 'Versi impor' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(useChronosStore.getState().workspace.title).toBe(ws.title);
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Validasi & Muat JSON' }));
+    expect(useChronosStore.getState().workspace.title).toBe('Versi impor');
+  });
+
+  it('imports a workspace with a new id without asking', () => {
     const ws = useChronosStore.getState().workspace;
     const confirm = vi.spyOn(window, 'confirm');
-    importJson(serializeWorkspaceToJson({ ...ws, title: 'Versi impor' }));
+    importJson(serializeWorkspaceToJson({ ...ws, id: 'ws-lain', title: 'Versi impor' }));
     expect(confirm).not.toHaveBeenCalled();
     expect(useChronosStore.getState().workspace.title).toBe('Versi impor');
+  });
+
+  it('refuses an oversized file without reading it', async () => {
+    render(<JsonTransferModal />);
+    const file = new File(['{}'], 'besar.json', { type: 'application/json' });
+    Object.defineProperty(file, 'size', { value: MAX_IMPORT_BYTES + 1 });
+    const text = vi.fn(); // jsdom has no File.prototype.text to spy on
+    Object.defineProperty(file, 'text', { value: text });
+    fireEvent.change(screen.getByLabelText('Pilih File .JSON'), { target: { files: [file] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('File terlalu besar');
+    expect(text).not.toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ import { LockDecisionModal } from './components/LockDecisionModal';
 import { ReportModal } from './components/ReportModal';
 import { ToastRegion } from './components/ToastRegion';
 import { TrajectoryZone } from './components/TrajectoryZone';
+import { UnreadableDataNotice } from './components/UnreadableDataNotice';
 import { formatIDR } from './engine/formatters';
 import { useChronosStore } from './store/useChronosStore';
 
@@ -98,6 +99,8 @@ export function App() {
         style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
       >
         <HeaderBar />
+
+        <UnreadableDataNotice />
 
         <CascadeRibbon />
 

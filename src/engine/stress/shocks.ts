@@ -5,7 +5,6 @@ import type {
   TimelineScenario,
 } from '../../types/chronos';
 import { roundRupiah } from '../rounding';
-import { getMonthlyBaseRate } from '../simulation';
 import { sampleIntInRange, sampleTriangular } from './sampling';
 
 function clamp(value: number, min: number, max: number): number {
@@ -15,6 +14,9 @@ function clamp(value: number, min: number, max: number): number {
 /**
  * Rolls every shock and materialises the ones that fire as plain TimelineEvents
  * on a copy of the scenario, so the deterministic engine does all the arithmetic.
+ * Job loss is the exception: it returns the months without a salary. Booking the lost
+ * salary as an expense would inflate the pre-payday outflow and, when two job losses
+ * overlap, subtract the same salary twice.
  *
  * Random draws per shock are fixed (occurrence, start month, magnitude) whether or
  * not the shock fires, so raising a probability only ever adds fired shocks.
@@ -24,10 +26,15 @@ export function applyShocks(
   scenario: TimelineScenario,
   shocks: StressShock[],
   rand: () => number
-): { scenario: TimelineScenario; firedShockIds: string[] } {
+): {
+  scenario: TimelineScenario;
+  firedShockIds: string[];
+  suspendedIncomeMonths: Set<number>;
+} {
   const horizon = snapshot.horizonMonths;
   let events: TimelineEvent[] = [...scenario.events];
   const firedShockIds: string[] = [];
+  const suspendedIncomeMonths = new Set<number>();
 
   for (const shock of shocks) {
     const occurrence = rand();
@@ -40,31 +47,21 @@ export function applyShocks(
 
     firedShockIds.push(shock.id);
     const start = clamp(rawStart, 1, horizon);
-    const makeId = (n: number) => `stress-${shock.id}-${n}`;
-    const title = (suffix = '') => `${shock.label}${suffix}`.slice(0, 80);
+    const eventId = `stress-${shock.id}`;
 
     switch (shock.kind) {
       case 'job_loss': {
         const duration = Math.max(1, Math.round(magnitude));
         const last = Math.min(horizon, start + duration - 1);
         for (let month = start; month <= last; month += 1) {
-          events.push({
-            id: makeId(month),
-            title: title(` (bln ${month})`),
-            kind: 'expense',
-            amount: getMonthlyBaseRate(snapshot, scenario, month).amount,
-            startMonth: month,
-            recurrence: 'once',
-            endMonth: month,
-            category: 'other',
-          });
+          suspendedIncomeMonths.add(month);
         }
         break;
       }
       case 'unexpected_expense': {
         events.push({
-          id: makeId(0),
-          title: title(),
+          id: eventId,
+          title: shock.label,
           kind: 'expense',
           amount: Math.max(0, roundRupiah(magnitude)),
           startMonth: start,
@@ -76,8 +73,8 @@ export function applyShocks(
       }
       case 'inflation_spike': {
         events.push({
-          id: makeId(0),
-          title: title(),
+          id: eventId,
+          title: shock.label,
           kind: 'expense',
           amount: Math.max(0, roundRupiah((snapshot.baseMonthlyExpense * magnitude) / 100)),
           startMonth: start,
@@ -101,5 +98,5 @@ export function applyShocks(
     }
   }
 
-  return { scenario: { ...scenario, events }, firedShockIds };
+  return { scenario: { ...scenario, events }, firedShockIds, suspendedIncomeMonths };
 }

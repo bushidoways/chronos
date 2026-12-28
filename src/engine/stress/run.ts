@@ -17,6 +17,9 @@ const ascending = (a: number, b: number) => a - b;
  * Seeded Monte Carlo over user-approved assumption ranges and crisis shocks.
  * Every iteration is a plain deterministic `simulateScenario` run on sampled inputs.
  * Results are conditional on the assumptions in `config`, never a forecast.
+ *
+ * A deficit is any moment cash goes negative, including mid-month before payday, the same
+ * rule `analyzeSwitchingPoints` uses for its minimum capital.
  */
 export function runStressTest(
   snapshot: FinancialSnapshot,
@@ -66,12 +69,16 @@ export function runStressTest(
     const shocked = applyShocks(sampledSnapshot, sampledScenario, config.shocks, rand);
     for (const id of shocked.firedShockIds) firedShockCounts[id] += 1;
 
-    const sim = simulateScenario(sampledSnapshot, shocked.scenario);
+    const sim = simulateScenario(sampledSnapshot, shocked.scenario, {
+      suspendedIncomeMonths: shocked.suspendedIncomeMonths,
+    });
     for (let m = 0; m <= horizon; m += 1) {
       balancesByMonth[m].push(sim.points[m]?.endingBalance ?? 0);
     }
-    if (sim.hasAnyDeficit && sim.firstDeficitMonth !== null) {
-      const month = Math.min(horizon, Math.max(1, sim.firstDeficitMonth));
+    // `isIntraMonthCrunch` covers the month-end balance too, so it is the full deficit test.
+    const firstNegative = sim.points.find((p) => p.isIntraMonthCrunch);
+    if (firstNegative) {
+      const month = Math.min(horizon, Math.max(1, firstNegative.month));
       histogram[month] += 1;
       firstDeficitMonths.push(month);
     }
@@ -79,7 +86,7 @@ export function runStressTest(
     if (finalPoint && (finalPoint.isBelowReserve || finalPoint.isDeficit)) {
       belowReserveCount += 1;
     }
-    shortfalls.push(Math.max(0, -sim.lowestBalance));
+    shortfalls.push(Math.max(0, -sim.lowestIntraMonthBalance));
   }
 
   const deficitProbability = iterations > 0 ? firstDeficitMonths.length / iterations : 0;

@@ -271,7 +271,7 @@ export function StressResults({
           </div>
 
           <div>
-            <h3 className="mb-1 text-xs font-semibold">Rentang saldo P10 / P50 / P90</h3>
+            <h3 className="mb-1 text-xs font-semibold">Rentang saldo akhir bulan P10 / P50 / P90</h3>
             <EChartView
               option={fanOption}
               height={260}
@@ -295,7 +295,8 @@ export function StressResults({
       )}
 
       <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-        Hasil ini bersyarat pada asumsi yang kamu masukkan, bukan prediksi. Variabel disampel
+        Defisit dihitung juga kalau saldo minus di tengah bulan sebelum gaji masuk, bukan cuma di
+        akhir bulan. Hasil ini bersyarat pada asumsi yang kamu masukkan, bukan prediksi. Variabel disampel
         independen dengan distribusi segitiga, dan peristiwa ekstrem di luar rentangmu tidak ikut
         dihitung.
       </p>

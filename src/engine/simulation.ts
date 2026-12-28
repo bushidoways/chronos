@@ -135,9 +135,15 @@ export function describeIncomeSchedule(schedule: IncomeSchedule): string {
   return `Pengusaha · Masuk Tgl ${schedule.paydayDay}`;
 }
 
+export interface SimulateOptions {
+  /** Months whose main income never arrives (e.g. a job-loss shock). Events are unaffected. */
+  suspendedIncomeMonths?: ReadonlySet<number>;
+}
+
 export function simulateScenario(
   snapshot: FinancialSnapshot,
-  scenario: TimelineScenario
+  scenario: TimelineScenario,
+  options: SimulateOptions = {}
 ): ScenarioSimulationResult {
   const points: MonthlySimulationPoint[] = [];
   const schedule = snapshot.incomeSchedule;
@@ -196,7 +202,9 @@ export function simulateScenario(
 
   for (let month = 1; month <= snapshot.horizonMonths; month += 1) {
     const startingBalance = runningBalance;
-    const rate = getMonthlyBaseRate(snapshot, scenario, month);
+    const rate = options.suspendedIncomeMonths?.has(month)
+      ? { amount: 0, phaseLabel: 'Kehilangan pekerjaan', isZeroGap: true }
+      : getMonthlyBaseRate(snapshot, scenario, month);
     const livingExpense = getMonthLivingExpense(snapshot, scenario, month);
     const emergencyTarget = snapshot.emergencyFundMonths * livingExpense;
 

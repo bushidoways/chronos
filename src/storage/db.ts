@@ -11,6 +11,12 @@ interface StoredWorkspaceRecord {
   payload: ChronosWorkspace;
 }
 
+/** A stored workspace this version cannot validate. The raw payload is kept so it can be rescued. */
+export interface UnreadableWorkspace {
+  id: string;
+  payload: unknown;
+}
+
 interface StoredMetaRecord {
   key: string;
   value: string;
@@ -57,29 +63,54 @@ export async function saveWorkspaceLocal(
   }
 }
 
+const BACKUP_MARK = '~cadangan-';
+
+/**
+ * Moves an unreadable row to its own key. Left in place, it would be overwritten by the next
+ * save under the same id, which is guaranteed for the bundled examples and their fixed ids.
+ */
+async function setAsideUnreadable(
+  db: ChronosDatabase,
+  row: StoredWorkspaceRecord
+): Promise<UnreadableWorkspace> {
+  if (row.id.includes(BACKUP_MARK)) return { id: row.id, payload: row.payload };
+  const backupId = `${row.id}${BACKUP_MARK}${row.updatedAt}`;
+  await db.transaction('rw', db.workspaces, async () => {
+    await db.workspaces.put({ ...row, id: backupId });
+    await db.workspaces.delete(row.id);
+  });
+  return { id: backupId, payload: row.payload };
+}
+
 export async function loadAllWorkspacesLocal(): Promise<{
   workspaces: ChronosWorkspace[];
   activeId: string | null;
+  unreadable: UnreadableWorkspace[];
 }> {
   try {
     const db = getDb();
-    if (!db) return { workspaces: [], activeId: null };
+    if (!db) return { workspaces: [], activeId: null, unreadable: [] };
 
     const rows = await db.workspaces.orderBy('updatedAt').reverse().toArray();
     const valid: ChronosWorkspace[] = [];
+    const unreadable: UnreadableWorkspace[] = [];
     for (const row of rows) {
       const parsed = ChronosWorkspaceSchema.safeParse(row.payload);
       if (parsed.success) {
-        valid.push(parsed.data);
+        // The row key wins: a rescued backup keeps its own id instead of shadowing the original.
+        valid.push({ ...parsed.data, id: row.id });
+      } else {
+        unreadable.push(await setAsideUnreadable(db, row));
       }
     }
     const activeMeta = await db.meta.get('active_workspace_id');
     return {
       workspaces: valid,
       activeId: activeMeta?.value ?? null,
+      unreadable,
     };
   } catch {
-    return { workspaces: [], activeId: null };
+    return { workspaces: [], activeId: null, unreadable: [] };
   }
 }
 
@@ -97,9 +128,14 @@ export function serializeWorkspaceToJson(workspace: ChronosWorkspace): string {
   return JSON.stringify(workspace, null, 2);
 }
 
+/** Roughly twice the largest file a full workspace (12 decisions, every limit reached) can export. */
+export const MAX_IMPORT_BYTES = 10_000_000;
+export const IMPORT_TOO_LARGE_MESSAGE = `File terlalu besar (maksimal ${MAX_IMPORT_BYTES / 1_000_000} MB). Pastikan ini file ekspor Chronos.`;
+
 export function parseWorkspaceFromJson(rawText: string):
   | { ok: true; data: ChronosWorkspace }
   | { ok: false; error: string } {
+  if (rawText.length > MAX_IMPORT_BYTES) return { ok: false, error: IMPORT_TOO_LARGE_MESSAGE };
   let jsonValue: unknown;
   try {
     jsonValue = JSON.parse(rawText);

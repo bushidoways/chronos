@@ -1,7 +1,7 @@
 {
   "name": "chronos-genesis",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Chronos V0.1 Genesis — Personal Decision Intelligence System (Local-first Financial & Parallel Timeline Simulator)",
   "type": "module",
   "scripts": {
@@ -30,6 +30,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.3",
     "typescript": "~5.7.2",

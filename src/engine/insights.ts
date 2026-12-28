@@ -13,7 +13,9 @@ export interface ExecutiveSummary {
   bestSim: ScenarioSimulationResult;
   baselineScenario: TimelineScenario;
   baselineSim: ScenarioSimulationResult;
+  /** Paths whose cash never goes negative, not even mid-month before payday. */
   safeCount: number;
+  /** Paths that stay positive at every month end but go negative before payday. */
   intraCrunchCount: number;
   deficitCount: number;
   runwayMonths: number;
@@ -49,6 +51,9 @@ export function computeExecutiveSummary(
   let deficitCount = 0;
   let bestSafeScenario: TimelineScenario | null = null;
   let bestSafeSim: ScenarioSimulationResult | null = null;
+  let bestCrunchScenario: TimelineScenario | null = null;
+  let bestCrunchSim: ScenarioSimulationResult | null = null;
+  let largestCrunchGap = 0;
   let highestOverallScenario = baselineScenario;
   let highestOverallSim = baselineSim;
   let firstDeficitBranch: ExecutiveSummary['firstDeficitBranch'] = null;
@@ -66,11 +71,15 @@ export function computeExecutiveSummary(
           neededCapital: Math.abs(Math.min(sim.lowestBalance, sim.lowestIntraMonthBalance)),
         };
       }
+    } else if (sim.hasIntraMonthCrunch) {
+      intraCrunchCount += 1;
+      largestCrunchGap = Math.max(largestCrunchGap, -sim.lowestIntraMonthBalance);
+      if (!bestCrunchSim || sim.endingBalance > bestCrunchSim.endingBalance) {
+        bestCrunchScenario = sc;
+        bestCrunchSim = sim;
+      }
     } else {
       safeCount += 1;
-      if (sim.hasIntraMonthCrunch) {
-        intraCrunchCount += 1;
-      }
       if (!bestSafeSim || sim.endingBalance > bestSafeSim.endingBalance) {
         bestSafeScenario = sc;
         bestSafeSim = sim;
@@ -83,8 +92,8 @@ export function computeExecutiveSummary(
     }
   }
 
-  const bestScenario = bestSafeScenario ?? highestOverallScenario;
-  const bestSim = bestSafeSim ?? highestOverallSim;
+  const bestScenario = bestSafeScenario ?? bestCrunchScenario ?? highestOverallScenario;
+  const bestSim = bestSafeSim ?? bestCrunchSim ?? highestOverallSim;
 
   const { snapshot } = workspace;
   const runwayMonths =
@@ -107,6 +116,10 @@ export function computeExecutiveSummary(
     headlineVerdict = `${bestScenario.name} memberi saldo akhir aman tertinggi (${formatCompactIDR(
       bestSim.endingBalance
     )} pada Bln ${snapshot.horizonMonths})${diffText}.`;
+  } else if (bestCrunchSim) {
+    headlineVerdict = `Belum ada jalur yang sepenuhnya aman. ${bestScenario.name} berakhir paling tinggi (${formatCompactIDR(
+      bestSim.endingBalance
+    )} pada Bln ${snapshot.horizonMonths}), tapi saldonya sempat minus sebelum gajian.`;
   } else {
     headlineVerdict = `Seluruh ${scenarios.length} jalur menyentuh defisit sebelum Bln ${snapshot.horizonMonths}; tinjau tambahan modal atau penghematan biaya.`;
   }
@@ -117,7 +130,9 @@ export function computeExecutiveSummary(
       firstDeficitBranch.neededCapital
     )} agar bebas saldo minus (terdeteksi mulai Bln ${firstDeficitBranch.sim.firstDeficitMonth}).`;
   } else if (intraCrunchCount > 0) {
-    actionAdvice = `Saldo akhir bulanan aman, namun ${intraCrunchCount} cabang sempat tipis sebelum tanggal gajian masuk.`;
+    actionAdvice = `${intraCrunchCount} cabang positif di akhir bulan tapi sempat minus sebelum gajian; butuh tambahan kas awal sekitar ${formatCompactIDR(
+      largestCrunchGap
+    )} supaya tidak minus.`;
   } else if (emergencyTarget > 0 && snapshot.initialSavings < emergencyTarget) {
     actionAdvice = `Semua jalur bebas defisit, meski kas awal masih ${reserveCoveragePct}% dari target dana darurat ${snapshot.emergencyFundMonths} bulan.`;
   } else {
@@ -179,7 +194,7 @@ export function buildPlainTextReport(
     const statusLabel = sim.hasAnyDeficit
       ? `DEFISIT Bln ${sim.firstDeficitMonth}`
       : sim.hasIntraMonthCrunch
-        ? 'TIPIS INTRA-BULAN'
+        ? 'MINUS SEBELUM GAJIAN'
         : sim.monthsBelowReserveCount > 0
           ? 'DI BAWAH DANA DARURAT'
           : 'AMAN (SOLVENT)';

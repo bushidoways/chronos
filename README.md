@@ -22,9 +22,9 @@ seberapa kuat rencana itu kalau keadaan memburuk. Fondasinya matematika yang bis
 - **Simulasi arus kas bulanan** dengan jadwal gajian, biaya hidup, inflasi, kenaikan gaji, dan deteksi saldo negatif, termasuk saldo yang sempat negatif di tengah bulan sebelum gaji masuk.
 - **Switching point.** Modal minimum agar jalur tidak pernah negatif, gaji baru yang membuat dua jalur impas, dan masa jeda tanpa gaji terpanjang yang masih aman.
 - **Analisis sensitivitas** berbentuk diagram tornado.
-- **Stress test.** Atur rentang asumsi dan event krisis, lalu lihat probabilitas defisit tiap jalur, rentang saldo P10/P50/P90, kapan defisit pertama terjadi, dan berapa kas tambahan yang dibutuhkan agar risikonya turun ke 5%.
+- **Stress test.** Atur rentang asumsi dan event krisis, lalu lihat probabilitas defisit tiap jalur (termasuk saldo yang minus di tengah bulan sebelum gajian), rentang saldo P10/P50/P90, kapan defisit pertama terjadi, dan berapa kas tambahan yang dibutuhkan agar risikonya turun ke 5%.
 - **Decision Blackbox.** Kunci keputusan beserta proyeksinya, lalu isi pemasukan dan pengeluaran yang benar-benar terjadi tiap bulan. Chronos menunjukkan selisih saldo, seberapa jauh asumsi pemasukan dan pengeluaran meleset (WAPE dan bias), dan berapa bulan saldo aktual masih di dalam pita P10–P90 stress test. Proyeksi yang dikunci tidak ikut berubah walau workspace diedit.
-- **Lokal penuh.** Data tersimpan di IndexedDB, bisa diekspor dan diimpor sebagai JSON, dan dilengkapi service worker untuk mode offline.
+- **Lokal penuh.** Data tersimpan di IndexedDB, bisa diekspor dan diimpor sebagai JSON, dan dilengkapi service worker untuk mode offline. Data tersimpan yang tidak bisa dibuka tidak dibuang diam-diam: aplikasi memberi tahu dan menyediakan unduhan cadangannya.
 
 ![Ringkasan stress test](docs/img/stress-summary.jpg)
 
@@ -34,7 +34,7 @@ seberapa kuat rencana itu kalau keadaan memburuk. Fondasinya matematika yang bis
 |---|---|
 | Uang | Integer rupiah. Nilai turunan persentase dibulatkan dengan satu aturan (*half away from zero*) di seluruh mesin. |
 | Determinisme | Input sama menghasilkan output sama. Acak memakai `mulberry32` dengan seed yang disimpan per jalur dan ikut diekspor. |
-| Stress test | Tiap iterasi mengambil sampel asumsi (distribusi segitiga min / paling mungkin / maks) dan melempar event krisis. Event yang terjadi ditambahkan ke salinan jalur sebagai event biasa, lalu **mesin deterministik yang sama** menghitung hasilnya. |
+| Stress test | Tiap iterasi mengambil sampel asumsi (distribusi segitiga min / paling mungkin / maks) dan melempar event krisis. Event yang terjadi ditambahkan ke salinan jalur sebagai event biasa (khusus kehilangan pekerjaan: gajinya dihentikan selama beberapa bulan), lalu **mesin deterministik yang sama** menghitung hasilnya. |
 | Performa | Stress test berjalan di Web Worker, jadi UI tetap responsif. Worker dan fallback di thread utama memakai handler yang sama (`handleStressRequest`), dan tes memverifikasi handler itu terhadap `runStressTest`; pembuatan Worker sungguhan belum diuji otomatis. |
 | Defisit | Tidak pernah dianggap otomatis tertutup. Saldo negatif ditampilkan apa adanya. |
 

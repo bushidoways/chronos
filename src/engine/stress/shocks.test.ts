@@ -63,57 +63,55 @@ describe('applyShocks', () => {
     expect(scenario.events.find((e) => e.startMonth === 4)?.category).toBe('emergency');
   });
 
-  it('models job loss as an offset of exactly the monthly base income for N months', () => {
-    const { scenario } = applyShocks(
-      snapshot,
-      stay,
-      [
-        shock({
-          kind: 'job_loss',
-          startMonthMin: 2,
-          startMonthMax: 2,
-          magnitude: { min: 3, mode: 3, max: 3 },
-        }),
-      ],
-      mulberry32(5)
-    );
-    const added = scenario.events.filter((e) => e.id.startsWith('stress-'));
-    expect(added.map((e) => [e.startMonth, e.amount, e.kind, e.recurrence])).toEqual([
-      [2, 6_000_000, 'expense', 'once'],
-      [3, 6_000_000, 'expense', 'once'],
-      [4, 6_000_000, 'expense', 'once'],
+  const jobLoss = (id: string, start: number, months: number) =>
+    shock({
+      id,
+      kind: 'job_loss',
+      startMonthMin: start,
+      startMonthMax: start,
+      magnitude: { min: months, mode: months, max: months },
+    });
+  const runShocks = (scenario: typeof stay, shocks: StressShock[], snap = snapshot) => {
+    const applied = applyShocks(snap, scenario, shocks, mulberry32(5));
+    return simulateScenario(snap, applied.scenario, {
+      suspendedIncomeMonths: applied.suspendedIncomeMonths,
+    });
+  };
+
+  it('models job loss as N months without the base income', () => {
+    const sim = runShocks(stay, [jobLoss('a', 2, 3)]);
+    expect(sim.points.slice(1, 6).map((p) => p.baseIncome)).toEqual([
+      6_000_000, 0, 0, 0, 6_000_000,
     ]);
-    const sim = simulateScenario(snapshot, scenario);
-    for (const m of [2, 3, 4]) {
-      expect(sim.points[m].baseIncome - sim.points[m].eventExpense).toBe(0);
-    }
-    expect(sim.points[5].baseIncome - sim.points[5].eventExpense).toBe(6_000_000);
+    expect(sim.points[2].totalExpense).toBe(sim.points[1].totalExpense);
+    expect(sim.endingBalance).toBe(simulateScenario(snapshot, stay).endingBalance - 18_000_000);
+  });
+
+  it('only takes living costs out before payday during a job loss', () => {
+    const late = {
+      ...snapshot,
+      incomeSchedule: { ...snapshot.incomeSchedule, paydayDay: 25 },
+    };
+    const month = runShocks(stay, [jobLoss('a', 2, 1)], late).points[2];
+    // No salary and no events: the month simply ends one living expense lower.
+    expect(month.intraMonthLowBalance).toBe(month.startingBalance - month.livingExpense);
+  });
+
+  it('does not take the same salary away twice when two job losses overlap', () => {
+    const once = runShocks(stay, [jobLoss('a', 2, 3)]);
+    const twice = runShocks(stay, [jobLoss('a', 2, 3), jobLoss('b', 3, 2)]);
+    expect(twice.endingBalance).toBe(once.endingBalance);
   });
 
   it('does not double-count a job loss that lands inside an existing no-salary gap', () => {
     const base = simulateScenario(snapshot, resign);
-    const { scenario } = applyShocks(
-      snapshot,
-      resign,
-      [
-        shock({
-          kind: 'job_loss',
-          startMonthMin: 1,
-          startMonthMax: 1,
-          magnitude: { min: 3, mode: 3, max: 3 },
-        }),
-      ],
-      mulberry32(5)
-    );
-    const added = scenario.events.filter((e) => e.id.startsWith('stress-'));
-    expect(added.map((e) => e.amount)).toEqual([0, 0, 0]);
-    expect(simulateScenario(snapshot, scenario).endingBalance).toBe(base.endingBalance);
+    expect(runShocks(resign, [jobLoss('a', 1, 3)]).endingBalance).toBe(base.endingBalance);
   });
 
   it('clamps start months and durations to the horizon without throwing', () => {
     const short = { ...snapshot, horizonMonths: 3 };
     for (let seed = 1; seed <= 200; seed += 1) {
-      const { scenario } = applyShocks(
+      const { scenario, suspendedIncomeMonths } = applyShocks(
         short,
         stay,
         [
@@ -128,6 +126,10 @@ describe('applyShocks', () => {
         ],
         mulberry32(seed)
       );
+      for (const month of suspendedIncomeMonths) {
+        expect(month).toBeGreaterThanOrEqual(1);
+        expect(month).toBeLessThanOrEqual(3);
+      }
       for (const e of scenario.events) {
         expect(e.startMonth).toBeGreaterThanOrEqual(1);
         expect(e.startMonth).toBeLessThanOrEqual(3);
