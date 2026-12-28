@@ -168,10 +168,12 @@ describe('workspace schema v0.3 with decisions', () => {
     createResilienceStressPreset,
   ];
 
-  it('parses every preset written as v0.2 (stored-data regression)', () => {
+  it('parses every preset written as v0.2 or v0.3 (stored-data regression)', () => {
     for (const create of presets) {
       const stored = { ...create(), schemaVersion: 'chronos.genesis.v0.2', decisions: undefined };
       expect(ChronosWorkspaceSchema.safeParse(stored).success).toBe(true);
+      const v03 = { ...create(), schemaVersion: 'chronos.genesis.v0.3' };
+      expect(ChronosWorkspaceSchema.safeParse(v03).success).toBe(true);
     }
   });
 

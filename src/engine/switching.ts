@@ -4,6 +4,7 @@ import type {
   SwitchingPointAnalysis,
   TimelineScenario,
 } from '../types/chronos';
+import { ownStartMonth } from './branching';
 import { roundRupiah } from './rounding';
 import { simulateScenario } from './simulation';
 
@@ -51,6 +52,7 @@ export function analyzeSwitchingPoints(
   // Break-even new salary calculation
   let breakEvenSalary: SwitchingPointAnalysis['breakEvenSalary'];
   const { strategy } = testScenario;
+  const ownStart = ownStartMonth(testScenario);
 
   if (strategy.incomePhaseMode === 'keep_current') {
     breakEvenSalary = {
@@ -63,8 +65,8 @@ export function analyzeSwitchingPoints(
   } else {
     const newSalaryStartMonth =
       strategy.incomePhaseMode === 'gap_then_new'
-        ? strategy.gapMonths + 1
-        : strategy.transitionStartMonth;
+        ? ownStart + strategy.gapMonths
+        : Math.max(ownStart, strategy.transitionStartMonth);
 
     if (newSalaryStartMonth > snapshot.horizonMonths) {
       breakEvenSalary = {
@@ -116,7 +118,7 @@ export function analyzeSwitchingPoints(
   let maxResilientGapMonths: number | null = null;
   if (strategy.incomePhaseMode === 'gap_then_new') {
     let bestGap = 0;
-    for (let gap = 0; gap <= snapshot.horizonMonths; gap += 1) {
+    for (let gap = 0; gap <= snapshot.horizonMonths - ownStart + 1; gap += 1) {
       const probe: TimelineScenario = {
         ...testScenario,
         strategy: { ...strategy, gapMonths: gap },
@@ -179,6 +181,7 @@ export function computeSensitivityTornado(
   scenario: TimelineScenario
 ): SensitivityBar[] {
   const baseline = simulateScenario(snapshot, scenario).endingBalance;
+  const ownStart = ownStartMonth(scenario);
   const bars: SensitivityBar[] = [];
 
   // 1. Biaya hidup bulanan (±20%) using single deterministic rounding rule
@@ -273,7 +276,10 @@ export function computeSensitivityTornado(
   // 4. Masa tanpa gaji atau waktu transisi (±2 bulan)
   if (scenario.strategy.incomePhaseMode === 'gap_then_new') {
     const fastGap = Math.max(0, scenario.strategy.gapMonths - 2);
-    const slowGap = Math.min(snapshot.horizonMonths, scenario.strategy.gapMonths + 2);
+    const slowGap = Math.min(
+      snapshot.horizonMonths - ownStart + 1,
+      scenario.strategy.gapMonths + 2
+    );
     const simFast = simulateScenario(snapshot, {
       ...scenario,
       strategy: { ...scenario.strategy, gapMonths: fastGap },
@@ -293,7 +299,7 @@ export function computeSensitivityTornado(
       swing: Math.abs(simFast - simSlow),
     });
   } else if (scenario.strategy.incomePhaseMode === 'transition_at_month') {
-    const earlyMonth = Math.max(1, scenario.strategy.transitionStartMonth - 2);
+    const earlyMonth = Math.max(ownStart, scenario.strategy.transitionStartMonth - 2);
     const lateMonth = Math.min(
       snapshot.horizonMonths + 1,
       scenario.strategy.transitionStartMonth + 2

@@ -3,6 +3,7 @@ import {
   createBlankWorkspacePreset,
   createCareerTransitionPreset,
 } from '../data/presets';
+import { syncTrunks } from '../engine/branching';
 import { generateDeterministicSeed } from '../engine/prng';
 import {
   forkScenario,
@@ -193,6 +194,7 @@ function commitWorkspaceChange(
 
   const stamped: ChronosWorkspace = {
     ...nextWorkspace,
+    scenarios: syncTrunks(nextWorkspace.scenarios),
     schemaVersion: CURRENT_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
   };

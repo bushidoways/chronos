@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { ownStartMonth } from '../engine/branching';
 import { useChronosStore } from '../store/useChronosStore';
 
 interface BranchModalProps {
@@ -23,23 +24,25 @@ export function BranchModal({
   const [description, setDescription] = useState('');
   const [forkMonth, setForkMonth] = useState(defaultForkMonth);
 
+  const parent = parentId
+    ? workspace.scenarios.find((s) => s.id === parentId)
+    : null;
+  // Months before the parent's own fork belong to the path it came from.
+  const minForkMonth = parent ? ownStartMonth(parent) : 1;
+
   useEffect(() => {
     if (!open) return;
     setName('');
     setDescription('');
-    setForkMonth(defaultForkMonth);
+    setForkMonth(Math.max(minForkMonth, defaultForkMonth));
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [open, defaultForkMonth, onClose]);
+  }, [open, defaultForkMonth, minForkMonth, onClose]);
 
   if (!open) return null;
-
-  const parent = parentId
-    ? workspace.scenarios.find((s) => s.id === parentId)
-    : null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -48,7 +51,7 @@ export function BranchModal({
 
     const previousActiveId = useChronosStore.getState().activeScenarioId;
     const safeForkMonth = Math.max(
-      1,
+      minForkMonth,
       Math.min(workspace.snapshot.horizonMonths, Math.round(forkMonth))
     );
     if (mode === 'fork' && parentId) {
@@ -159,12 +162,18 @@ export function BranchModal({
             <input
               id="modalForkMonth"
               type="number"
-              min={1}
+              min={minForkMonth}
               max={workspace.snapshot.horizonMonths}
               value={forkMonth}
               onChange={(e) => setForkMonth(Number(e.target.value) || 1)}
+              aria-describedby="modalForkHint"
               className="field-minimal font-mono-num"
             />
+            <p id="modalForkHint" className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              {forkMonth > 1
+                ? `Bulan 1–${forkMonth - 1} ikut ${parent?.name ?? 'jalur induk'}. Perubahanmu berlaku mulai bulan ke-${forkMonth}.`
+                : 'Perubahanmu berlaku sejak bulan ke-1.'}
+            </p>
           </div>
         )}
 

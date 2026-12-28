@@ -4,6 +4,7 @@ import type {
   TimelineEvent,
   TimelineScenario,
 } from '../../types/chronos';
+import { mapSegments } from '../branching';
 import { roundRupiah } from '../rounding';
 import { sampleIntInRange, sampleTriangular } from './sampling';
 
@@ -32,7 +33,8 @@ export function applyShocks(
   suspendedIncomeMonths: Set<number>;
 } {
   const horizon = snapshot.horizonMonths;
-  let events: TimelineEvent[] = [...scenario.events];
+  const added: TimelineEvent[] = [];
+  let sideIncomeStop = Infinity;
   const firedShockIds: string[] = [];
   const suspendedIncomeMonths = new Set<number>();
 
@@ -59,7 +61,7 @@ export function applyShocks(
         break;
       }
       case 'unexpected_expense': {
-        events.push({
+        added.push({
           id: eventId,
           title: shock.label,
           kind: 'expense',
@@ -72,7 +74,7 @@ export function applyShocks(
         break;
       }
       case 'inflation_spike': {
-        events.push({
+        added.push({
           id: eventId,
           title: shock.label,
           kind: 'expense',
@@ -85,18 +87,27 @@ export function applyShocks(
         break;
       }
       case 'side_income_failure': {
-        events = events.flatMap((event) => {
-          if (event.category !== 'side_income' || event.kind !== 'income') return [event];
-          if (event.startMonth >= start) return [];
-          if (event.recurrence === 'monthly' && event.endMonth >= start) {
-            return [{ ...event, endMonth: start - 1 }];
-          }
-          return [event];
-        });
+        sideIncomeStop = Math.min(sideIncomeStop, start);
         break;
       }
     }
   }
 
-  return { scenario: { ...scenario, events }, firedShockIds, suspendedIncomeMonths };
+  const stopSideIncome = (event: TimelineEvent): TimelineEvent[] => {
+    if (event.category !== 'side_income' || event.kind !== 'income') return [event];
+    if (event.startMonth >= sideIncomeStop) return [];
+    if (event.recurrence === 'monthly' && event.endMonth >= sideIncomeStop) {
+      return [{ ...event, endMonth: sideIncomeStop - 1 }];
+    }
+    return [event];
+  };
+
+  return {
+    // A shock can hit before or after the fork, and each month reads only its own segment.
+    scenario: mapSegments(scenario, ({ events }) => ({
+      events: [...events.flatMap(stopSideIncome), ...added],
+    })),
+    firedShockIds,
+    suspendedIncomeMonths,
+  };
 }

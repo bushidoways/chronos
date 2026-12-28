@@ -75,6 +75,23 @@ export const MAX_EVENTS_PER_SCENARIO = 200;
 const hasUniqueIds = (list: Array<{ id: string }>) =>
   new Set(list.map((item) => item.id)).size === list.length;
 
+const ScenarioEventsSchema = z
+  .array(TimelineEventSchema)
+  .max(MAX_EVENTS_PER_SCENARIO, {
+    message: `Maksimal ${MAX_EVENTS_PER_SCENARIO} event per jalur`,
+  })
+  .refine(hasUniqueIds, { message: 'Id event harus unik di dalam satu jalur' });
+
+/** The rules a path follows from `startMonth` until the next segment starts. */
+export const TimelineSegmentSchema = z.object({
+  startMonth: z.number().int().min(1).max(60),
+  strategy: ScenarioStrategySchema,
+  events: ScenarioEventsSchema,
+});
+export type TimelineSegment = z.infer<typeof TimelineSegmentSchema>;
+
+const MAX_TRUNK_SEGMENTS = 10;
+
 export const TimelineScenarioSchema = z.object({
   id: z.string().min(1),
   shortCode: z.string().min(1).max(4),
@@ -85,13 +102,21 @@ export const TimelineScenarioSchema = z.object({
   forkedAtMonth: z.number().int().min(0).max(60).nullable(),
   monteCarloSeed: z.number().int().min(1).max(2_147_483_647),
   strategy: ScenarioStrategySchema,
-  events: z
-    .array(TimelineEventSchema)
-    .max(MAX_EVENTS_PER_SCENARIO, {
-      message: `Maksimal ${MAX_EVENTS_PER_SCENARIO} event per jalur`,
-    })
-    .refine(hasUniqueIds, { message: 'Id event harus unik di dalam satu jalur' }),
-});
+  events: ScenarioEventsSchema,
+  /**
+   * What the parent does before `forkedAtMonth`. Stored with the path so it can be simulated,
+   * exported or locked on its own. Absent on root paths and on forks saved before v0.4.
+   */
+  trunk: z.array(TimelineSegmentSchema).max(MAX_TRUNK_SEGMENTS).optional(),
+}).refine(
+  ({ trunk, forkedAtMonth }) =>
+    !trunk ||
+    (forkedAtMonth !== null &&
+      forkedAtMonth >= 1 &&
+      (forkedAtMonth === 1 ? trunk.length === 0 : trunk[0]?.startMonth === 1) &&
+      trunk.every((s, i) => s.startMonth < (trunk[i + 1]?.startMonth ?? forkedAtMonth))),
+  { message: 'Riwayat cabang harus urut dari bulan 1 sampai sebelum bulan fork', path: ['trunk'] }
+);
 
 export type TimelineScenario = z.infer<typeof TimelineScenarioSchema>;
 
@@ -179,7 +204,7 @@ export const StressConfigSchema = z.object({
 });
 export type StressConfig = z.infer<typeof StressConfigSchema>;
 
-export const CURRENT_SCHEMA_VERSION = 'chronos.genesis.v0.3' as const;
+export const CURRENT_SCHEMA_VERSION = 'chronos.genesis.v0.4' as const;
 
 // Projected balances can outgrow the snapshot's own input caps (60 months of growth), so only
 // require a safe integer: a tighter bound would make a locked workspace fail to load.
@@ -259,7 +284,12 @@ export const DecisionRecordSchema = z
 export type DecisionRecord = z.infer<typeof DecisionRecordSchema>;
 
 export const ChronosWorkspaceSchema = z.object({
-  schemaVersion: z.enum(['chronos.genesis.v0.1', 'chronos.genesis.v0.2', CURRENT_SCHEMA_VERSION]),
+  schemaVersion: z.enum([
+    'chronos.genesis.v0.1',
+    'chronos.genesis.v0.2',
+    'chronos.genesis.v0.3',
+    CURRENT_SCHEMA_VERSION,
+  ]),
   id: z.string().min(1),
   title: z.string().min(1).max(100),
   decisionQuestion: z.string().max(240),

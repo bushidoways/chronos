@@ -4,6 +4,7 @@ import type {
   StressTestResult,
   TimelineScenario,
 } from '../../types/chronos';
+import { mapSegments } from '../branching';
 import { mulberry32 } from '../prng';
 import { roundRupiah } from '../rounding';
 import { simulateScenario } from '../simulation';
@@ -51,20 +52,16 @@ export function runStressTest(
       baseMonthlyIncome: Math.max(0, roundRupiah(snapshot.baseMonthlyIncome * incomeFactor)),
       baseMonthlyExpense: Math.max(0, roundRupiah(snapshot.baseMonthlyExpense * expenseFactor)),
     };
-    const sampledScenario: TimelineScenario = {
-      ...scenario,
+    const sampledScenario = mapSegments(scenario, ({ strategy }) => ({
       strategy: {
-        ...scenario.strategy,
+        ...strategy,
         gapMonths:
-          scenario.strategy.incomePhaseMode === 'gap_then_new'
-            ? Math.min(36, Math.max(0, scenario.strategy.gapMonths + gapDelta))
-            : scenario.strategy.gapMonths,
-        targetNewSalary: Math.max(
-          0,
-          roundRupiah(scenario.strategy.targetNewSalary * salaryFactor)
-        ),
+          strategy.incomePhaseMode === 'gap_then_new'
+            ? Math.min(36, Math.max(0, strategy.gapMonths + gapDelta))
+            : strategy.gapMonths,
+        targetNewSalary: Math.max(0, roundRupiah(strategy.targetNewSalary * salaryFactor)),
       },
-    };
+    }));
 
     const shocked = applyShocks(sampledSnapshot, sampledScenario, config.shocks, rand);
     for (const id of shocked.firedShockIds) firedShockCounts[id] += 1;

@@ -6,6 +6,7 @@ import { createDefaultStressConfig, getEffectiveStressConfig } from '../engine/s
 import { runStressTest } from '../engine/stress/run';
 import { parseWorkspaceFromJson, serializeWorkspaceToJson } from '../storage/db';
 import { useChronosStore } from '../store/useChronosStore';
+import { CURRENT_SCHEMA_VERSION } from '../types/chronos';
 
 async function openStressTab() {
   render(<App />);
@@ -97,7 +98,7 @@ describe('Stress Test sub-tab', () => {
     };
     store.setStressConfig(config);
     expect(useChronosStore.getState().workspace.stressTest).toEqual(config);
-    expect(useChronosStore.getState().workspace.schemaVersion).toBe('chronos.genesis.v0.3');
+    expect(useChronosStore.getState().workspace.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
 
     useChronosStore.getState().undo();
     expect(useChronosStore.getState().workspace.stressTest).toBeUndefined();

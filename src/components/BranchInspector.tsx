@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Pencil, Sliders, Trash2, X } from 'lucide-react';
 import { EVENT_TEMPLATES } from '../data/presets';
 import { formatCompactIDR, formatIDR, formatSignedIDR } from '../engine/formatters';
+import { ownStartMonth } from '../engine/branching';
 import { computeEventButterflyImpact } from '../engine/simulation';
 import { useChronosStore } from '../store/useChronosStore';
 import { getScenarioColor, THEME_PALETTES } from '../theme/colors';
@@ -40,7 +41,8 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
   const [editingBranch, setEditingBranch] = useState(false);
   const [evType, setEvType] = useState<ForgeActionType>('one_time_cashflow');
   const [label, setLabel] = useState('');
-  const [month, setMonth] = useState(1);
+  // null until the user picks one, so the default follows the fork month of the active path.
+  const [month, setMonth] = useState<number | null>(null);
   const [amount, setAmount] = useState('-3000000');
   const [duration, setDuration] = useState(3);
   const [costDeltaPct, setCostDeltaPct] = useState(10);
@@ -52,13 +54,17 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
   const branchSim = simulations[branch.id];
   const color = getScenarioColor(theme, branch.colorKey);
   const horizon = workspace.snapshot.horizonMonths;
-  const maxGap = Math.min(horizon, MAX_GAP_MONTHS);
+  const ownStart = ownStartMonth(branch);
+  const maxGap = Math.max(1, Math.min(horizon - ownStart + 1, MAX_GAP_MONTHS));
+  // Months before the fork belong to the parent, so new changes can only land after it.
+  const quickAddMonth = Math.max(ownStart, selectedMonth);
+  const parentName = workspace.scenarios.find((s) => s.id === branch.parentId)?.name;
   const paletteScenarios = THEME_PALETTES[theme].scenarios;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const cleanLabel = label.trim();
-    const startM = Math.max(1, Math.min(horizon, Math.round(month) || 1));
+    const startM = Math.max(ownStart, Math.min(horizon, Math.round(month ?? ownStart) || 1));
 
     if (evType === 'income_pause') {
       const dur = Math.max(1, Math.min(maxGap, Math.round(duration) || 1));
@@ -270,7 +276,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                   updateScenarioStrategy(branch.id, {
                     incomePhaseMode: nextMode,
                     ...(nextMode === 'gap_then_new' && branch.strategy.gapMonths === 0
-                      ? { gapMonths: 3, transitionStartMonth: 4 }
+                      ? { gapMonths: Math.min(3, maxGap), transitionStartMonth: Math.min(60, ownStart + 3) }
                       : {}),
                   });
                 }}
@@ -319,7 +325,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                 <input
                   id="editTransitionMonth"
                   type="number"
-                  min={1}
+                  min={ownStart}
                   max={horizon}
                   value={branch.strategy.transitionStartMonth}
                   onChange={(e) =>
@@ -475,6 +481,17 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
             </span>
           </div>
 
+          {ownStart > 1 && (
+            <p
+              data-testid="fork-trunk-note"
+              className="surface-subtle rounded-xl px-3.5 py-2.5 text-xs"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              Bulan 1–{ownStart - 1} mengikuti {parentName ?? 'jalur induk yang sudah dihapus'}.
+              Strategi dan event di sini berlaku mulai bulan ke-{ownStart}.
+            </p>
+          )}
+
           {/* Active Income Strategy Summary Row */}
           <div className="surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs">
             <div>
@@ -486,8 +503,8 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                 {branch.strategy.incomePhaseMode === 'keep_current'
                   ? `Pertahankan gaji dasar (${formatIDR(workspace.snapshot.baseMonthlyIncome)}/bln)`
                   : branch.strategy.incomePhaseMode === 'gap_then_new'
-                    ? `Jeda ${branch.strategy.gapMonths} bln tanpa gaji → ${formatIDR(branch.strategy.targetNewSalary)}/bln mulai Bln ${branch.strategy.gapMonths + 1}`
-                    : `Transisi ke ${formatIDR(branch.strategy.targetNewSalary)}/bln mulai Bln ${branch.strategy.transitionStartMonth}`}
+                    ? `Jeda ${branch.strategy.gapMonths} bln tanpa gaji → ${formatIDR(branch.strategy.targetNewSalary)}/bln mulai Bln ${ownStart + branch.strategy.gapMonths}`
+                    : `Transisi ke ${formatIDR(branch.strategy.targetNewSalary)}/bln mulai Bln ${Math.max(ownStart, branch.strategy.transitionStartMonth)}`}
                 {branch.strategy.livingCostDeltaPct !== 0
                   ? ` · Gaya hidup ${branch.strategy.livingCostDeltaPct > 0 ? '+' : ''}${branch.strategy.livingCostDeltaPct}%`
                   : ''}
@@ -509,12 +526,12 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                     title: tpl.title,
                     kind: tpl.kind,
                     amount: tpl.amount,
-                    startMonth: Math.max(1, selectedMonth),
+                    startMonth: quickAddMonth,
                     recurrence: tpl.recurrence,
                     endMonth:
                       tpl.recurrence === 'monthly'
                         ? horizon
-                        : Math.max(1, selectedMonth),
+                        : quickAddMonth,
                     category: tpl.category,
                   })
                 }
@@ -528,7 +545,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                       : 'var(--text-secondary)',
                 }}
               >
-                + {tpl.title.split('/')[0].trim()} (Bln {Math.max(1, selectedMonth)})
+                + {tpl.title.split('/')[0].trim()} (Bln {quickAddMonth})
               </button>
             ))}
           </div>
@@ -693,9 +710,9 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                 <input
                   id="evMonth"
                   type="number"
-                  min={1}
+                  min={ownStart}
                   max={horizon}
-                  value={month}
+                  value={month ?? ownStart}
                   onChange={(e) => setMonth(Number(e.target.value))}
                   className="field-minimal font-mono-num"
                 />

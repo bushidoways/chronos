@@ -9,7 +9,16 @@ import type {
   SeededRangeBandPoint,
   TimelineEvent,
   TimelineScenario,
+  TimelineSegment,
 } from '../types/chronos';
+import {
+  buildTrunk,
+  continueStrategy,
+  lastActiveMonth,
+  mapSegments,
+  ownStartMonth,
+  segmentAt,
+} from './branching';
 import { generateDeterministicSeed, mulberry32, sampleTriangularUnit } from './prng';
 import { roundRupiah } from './rounding';
 
@@ -29,18 +38,17 @@ export function isEventActiveInMonth(event: TimelineEvent, month: number): boole
   if (event.recurrence === 'once') {
     return event.startMonth === month;
   }
-  const end = Math.max(event.startMonth, event.endMonth);
-  return month >= event.startMonth && month <= end;
+  return month >= event.startMonth && month <= lastActiveMonth(event);
 }
 
 export function getMonthlyBaseRate(
   snapshot: FinancialSnapshot,
-  scenario: TimelineScenario,
+  segment: TimelineSegment,
   month: number
 ): { amount: number; phaseLabel: string; isZeroGap: boolean } {
   const yearIndex = Math.floor((month - 1) / 12);
   const growthFactor = Math.pow(1 + snapshot.annualIncomeGrowthPct / 100, yearIndex);
-  const { strategy } = scenario;
+  const { strategy } = segment;
 
   if (strategy.incomePhaseMode === 'keep_current') {
     return {
@@ -51,10 +59,11 @@ export function getMonthlyBaseRate(
   }
 
   if (strategy.incomePhaseMode === 'gap_then_new') {
-    if (month <= strategy.gapMonths) {
+    const gapMonth = month - segment.startMonth + 1;
+    if (gapMonth <= strategy.gapMonths) {
       return {
         amount: 0,
-        phaseLabel: `Masa jeda tanpa gaji (${month}/${strategy.gapMonths})`,
+        phaseLabel: `Masa jeda tanpa gaji (${gapMonth}/${strategy.gapMonths})`,
         isZeroGap: true,
       };
     }
@@ -82,12 +91,12 @@ export function getMonthlyBaseRate(
 
 export function getMonthLivingExpense(
   snapshot: FinancialSnapshot,
-  scenario: TimelineScenario,
+  segment: TimelineSegment,
   month: number
 ): number {
   const yearIndex = Math.floor((month - 1) / 12);
   const inflationFactor = Math.pow(1 + snapshot.annualInflationPct / 100, yearIndex);
-  const scenarioMultiplier = 1 + scenario.strategy.livingCostDeltaPct / 100;
+  const scenarioMultiplier = 1 + segment.strategy.livingCostDeltaPct / 100;
   return Math.max(
     0,
     roundRupiah(snapshot.baseMonthlyExpense * inflationFactor * scenarioMultiplier)
@@ -149,7 +158,7 @@ export function simulateScenario(
   const schedule = snapshot.incomeSchedule;
   const prePaydayFraction = computePreIncomeExpenseFraction(schedule);
 
-  const initialLiving = getMonthLivingExpense(snapshot, scenario, 1);
+  const initialLiving = getMonthLivingExpense(snapshot, segmentAt(scenario, 1), 1);
   const initialEmergencyTarget = snapshot.emergencyFundMonths * initialLiving;
   const initialDeficit = snapshot.initialSavings < 0;
   const initialBelowReserve =
@@ -202,10 +211,11 @@ export function simulateScenario(
 
   for (let month = 1; month <= snapshot.horizonMonths; month += 1) {
     const startingBalance = runningBalance;
+    const segment = segmentAt(scenario, month);
     const rate = options.suspendedIncomeMonths?.has(month)
       ? { amount: 0, phaseLabel: 'Kehilangan pekerjaan', isZeroGap: true }
-      : getMonthlyBaseRate(snapshot, scenario, month);
-    const livingExpense = getMonthLivingExpense(snapshot, scenario, month);
+      : getMonthlyBaseRate(snapshot, segment, month);
+    const livingExpense = getMonthLivingExpense(snapshot, segment, month);
     const emergencyTarget = snapshot.emergencyFundMonths * livingExpense;
 
     // Resolve actual cash received in month `m` per user's income schedule convention
@@ -241,7 +251,7 @@ export function simulateScenario(
     let eventIncome = 0;
     let eventExpense = 0;
 
-    for (const ev of scenario.events) {
+    for (const ev of segment.events) {
       if (isEventActiveInMonth(ev, month)) {
         activeEvents.push({
           id: ev.id,
@@ -430,16 +440,12 @@ export function simulateSeededRangeBand(
         roundRupiah(snapshot.baseMonthlyIncome * salaryFactor)
       ),
     };
-    const sampledScenario: TimelineScenario = {
-      ...scenario,
+    const sampledScenario = mapSegments(scenario, ({ strategy }) => ({
       strategy: {
-        ...scenario.strategy,
-        targetNewSalary: Math.max(
-          0,
-          roundRupiah(scenario.strategy.targetNewSalary * salaryFactor)
-        ),
+        ...strategy,
+        targetNewSalary: Math.max(0, roundRupiah(strategy.targetNewSalary * salaryFactor)),
       },
-    };
+    }));
 
     const sim = simulateScenario(sampledSnapshot, sampledScenario);
     for (let m = 0; m <= horizon; m += 1) {
@@ -478,7 +484,9 @@ export function getNextScenarioIdentity(existing: TimelineScenario[]): {
 }
 
 /**
- * Creates an immutable branch of `parent` at `forkAtMonth` without mutating `parent`.
+ * Creates a branch that shares every month before `forkAtMonth` with `parent` and decides for
+ * itself from that month on. Until it is edited it yields exactly the parent's numbers.
+ * A parent that is itself a fork can only be branched from its own fork month onward.
  */
 export function forkScenario(
   parent: TimelineScenario,
@@ -488,22 +496,27 @@ export function forkScenario(
 ): TimelineScenario {
   const { shortCode, colorKey } = getNextScenarioIdentity(existingScenarios);
   const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const clonedEvents: TimelineEvent[] = parent.events.map((ev, idx) => ({
-    ...ev,
-    id: `${ev.id}-fork-${idx}-${Date.now().toString(36)}`,
-  }));
+  const forkMonth = Math.max(ownStartMonth(parent), forkAtMonth);
+  const clonedEvents: TimelineEvent[] = parent.events
+    .filter((ev) => lastActiveMonth(ev) >= forkMonth)
+    .map((ev, idx) => ({
+      ...ev,
+      startMonth: Math.max(ev.startMonth, forkMonth),
+      id: `${ev.id}-fork-${idx}-${Date.now().toString(36)}`,
+    }));
 
   return {
     id,
     shortCode,
-    name: customName ?? `Cabang ${shortCode} (dari ${parent.shortCode} Bln ${forkAtMonth})`,
-    description: `Percabangan dari ${parent.name} pada bulan ke-${forkAtMonth}.`,
+    name: customName ?? `Cabang ${shortCode} (dari ${parent.shortCode} Bln ${forkMonth})`,
+    description: `Percabangan dari ${parent.name} pada bulan ke-${forkMonth}.`,
     colorKey,
     parentId: parent.id,
-    forkedAtMonth: forkAtMonth,
+    forkedAtMonth: forkMonth,
     monteCarloSeed: generateDeterministicSeed(existingScenarios.length + 7),
-    strategy: { ...parent.strategy },
+    strategy: continueStrategy(parent, forkMonth),
     events: clonedEvents,
+    trunk: structuredClone(buildTrunk(parent, forkMonth)),
   };
 }
 
