@@ -13,6 +13,7 @@ import {
   deleteWorkspaceLocal,
   loadAllWorkspacesLocal,
   saveWorkspaceLocal,
+  type UnreadableWorkspace,
 } from '../storage/db';
 import { createDecisionRecord, type LockDecisionInput } from '../engine/blackbox/freeze';
 import { ChronosWorkspaceSchema, CURRENT_SCHEMA_VERSION } from '../types/chronos';
@@ -67,6 +68,8 @@ interface ChronosState {
   tourBannerDismissed: boolean;
   storageStatus: 'loading' | 'saved_local' | 'memory_only';
   lastSavedAt: string | null;
+  /** Stored workspaces that failed validation at startup, kept aside for download. */
+  unreadableWorkspaces: UnreadableWorkspace[];
   toast: ToastNotice | null;
 
   initialize: () => Promise<void>;
@@ -136,6 +139,7 @@ interface ChronosState {
   switchWorkspace: (workspaceId: string) => void;
   deleteSavedWorkspace: (workspaceId: string) => void;
   importWorkspaceData: (incoming: ChronosWorkspace) => void;
+  discardUnreadableWorkspace: (id: string) => void;
 }
 
 const initialWorkspace = createCareerTransitionPreset();
@@ -169,6 +173,10 @@ function applyThemeToDom(theme: ChronosTheme) {
   }
 }
 
+/**
+ * Single gate for every workspace change. A workspace that fails the schema cannot be loaded
+ * again, so an invalid change is refused here instead of being saved and lost on refresh.
+ */
 function commitWorkspaceChange(
   set: (partial: Partial<ChronosState>) => void,
   get: () => ChronosState,
@@ -188,6 +196,10 @@ function commitWorkspaceChange(
     schemaVersion: CURRENT_SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
   };
+  if (!ChronosWorkspaceSchema.safeParse(stamped).success) {
+    get().showToast('Perubahan ditolak: nilainya di luar batas', 'warn');
+    return;
+  }
   const simulations = simulateWorkspace(stamped.snapshot, stamped.scenarios);
   const clampedMonth = Math.min(get().selectedMonth, stamped.snapshot.horizonMonths);
 
@@ -298,11 +310,13 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
   tourBannerDismissed: getInitialTourBannerDismissed(),
   storageStatus: 'loading',
   lastSavedAt: null,
+  unreadableWorkspaces: [],
   toast: null,
 
   initialize: async () => {
     applyThemeToDom(get().theme);
-    const { workspaces, activeId } = await loadAllWorkspacesLocal();
+    const { workspaces, activeId, unreadable } = await loadAllWorkspacesLocal();
+    set({ unreadableWorkspaces: unreadable });
     if (workspaces.length > 0) {
       const chosen = workspaces.find((w) => w.id === activeId) ?? workspaces[0];
       const simulations = simulateWorkspace(chosen.snapshot, chosen.scenarios);
@@ -771,5 +785,10 @@ export const useChronosStore = create<ChronosState>((set, get) => ({
       selectedMonth: Math.min(3, uniqueWorkspace.snapshot.horizonMonths),
       isPlaying: false,
     });
+  },
+
+  discardUnreadableWorkspace: (id) => {
+    void deleteWorkspaceLocal(id);
+    set({ unreadableWorkspaces: get().unreadableWorkspaces.filter((w) => w.id !== id) });
   },
 }));

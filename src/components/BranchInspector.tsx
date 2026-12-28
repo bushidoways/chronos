@@ -5,7 +5,7 @@ import { formatCompactIDR, formatIDR, formatSignedIDR } from '../engine/formatte
 import { computeEventButterflyImpact } from '../engine/simulation';
 import { useChronosStore } from '../store/useChronosStore';
 import { getScenarioColor, THEME_PALETTES } from '../theme/colors';
-import type { IncomePhaseMode, ScenarioColorKey } from '../types/chronos';
+import { MAX_GAP_MONTHS, type IncomePhaseMode, type ScenarioColorKey } from '../types/chronos';
 
 type ForgeActionType =
   | 'one_time_cashflow'
@@ -45,12 +45,14 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
   const [duration, setDuration] = useState(3);
   const [costDeltaPct, setCostDeltaPct] = useState(10);
   const [error, setError] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
 
   if (!branch) return null;
 
   const branchSim = simulations[branch.id];
   const color = getScenarioColor(theme, branch.colorKey);
   const horizon = workspace.snapshot.horizonMonths;
+  const maxGap = Math.min(horizon, MAX_GAP_MONTHS);
   const paletteScenarios = THEME_PALETTES[theme].scenarios;
 
   const handleSubmit = (e: FormEvent) => {
@@ -59,7 +61,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
     const startM = Math.max(1, Math.min(horizon, Math.round(month) || 1));
 
     if (evType === 'income_pause') {
-      const dur = Math.max(1, Math.min(horizon, Math.round(duration) || 1));
+      const dur = Math.max(1, Math.min(maxGap, Math.round(duration) || 1));
       updateScenarioStrategy(branch.id, {
         incomePhaseMode: 'gap_then_new',
         gapMonths: dur,
@@ -220,8 +222,13 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                 id="editBranchName"
                 type="text"
                 maxLength={80}
-                value={branch.name}
-                onChange={(e) => updateScenarioMeta(branch.id, { name: e.target.value })}
+                value={nameDraft ?? branch.name}
+                onChange={(e) => {
+                  // An empty name is only a step while retyping: keep it local, never store it.
+                  setNameDraft(e.target.value);
+                  if (e.target.value.trim()) updateScenarioMeta(branch.id, { name: e.target.value });
+                }}
+                onBlur={() => setNameDraft(null)}
                 className="field-minimal"
               />
             </div>
@@ -288,11 +295,11 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                   id="editGapMonths"
                   type="number"
                   min={0}
-                  max={horizon}
+                  max={maxGap}
                   value={branch.strategy.gapMonths}
                   onChange={(e) =>
                     updateScenarioStrategy(branch.id, {
-                      gapMonths: Math.max(0, Math.min(horizon, Math.round(Number(e.target.value) || 0))),
+                      gapMonths: Math.max(0, Math.min(maxGap, Math.round(Number(e.target.value) || 0))),
                     })
                   }
                   className="field-minimal font-mono-num"
@@ -664,6 +671,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
               <input
                 id="evLabel"
                 type="text"
+                maxLength={80}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Misal: Biaya kursus atau proyek freelance"
@@ -707,7 +715,7 @@ export function BranchInspector({ onOpenForkModal }: BranchInspectorProps) {
                   id="evDuration"
                   type="number"
                   min={1}
-                  max={horizon}
+                  max={maxGap}
                   value={duration}
                   onChange={(e) => setDuration(Number(e.target.value))}
                   className="field-minimal font-mono-num"

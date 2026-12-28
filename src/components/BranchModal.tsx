@@ -46,20 +46,26 @@ export function BranchModal({
     const cleanName = name.trim();
     if (!cleanName) return;
 
+    const previousActiveId = useChronosStore.getState().activeScenarioId;
+    const safeForkMonth = Math.max(
+      1,
+      Math.min(workspace.snapshot.horizonMonths, Math.round(forkMonth))
+    );
     if (mode === 'fork' && parentId) {
-      forkScenarioAtMonth(parentId, forkMonth);
+      forkScenarioAtMonth(parentId, safeForkMonth);
     } else {
       addScenario();
     }
 
     const latestId = useChronosStore.getState().activeScenarioId;
-    if (latestId) {
+    // Unchanged means no path was created; renaming would hit the path the user came from.
+    if (latestId !== previousActiveId) {
       updateScenarioMeta(latestId, {
         name: cleanName,
         description:
           description.trim() ||
           (parent
-            ? `Percabangan dari ${parent.name} pada bulan ke-${forkMonth}.`
+            ? `Percabangan dari ${parent.name} pada bulan ke-${safeForkMonth}.`
             : 'Cabang skenario baru.'),
       });
     }
@@ -114,6 +120,7 @@ export function BranchModal({
             id="modalBranchName"
             type="text"
             required
+            maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Misal: D: Freelance Sambil Kerja"
@@ -132,6 +139,7 @@ export function BranchModal({
           <input
             id="modalBranchDesc"
             type="text"
+            maxLength={240}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Ringkasan asumsi cabang ini"

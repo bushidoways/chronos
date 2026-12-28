@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, Upload, X } from 'lucide-react';
 import {
+  IMPORT_TOO_LARGE_MESSAGE,
+  MAX_IMPORT_BYTES,
   parseWorkspaceFromJson,
   serializeWorkspaceToJson,
 } from '../storage/db';
@@ -65,10 +67,15 @@ export function JsonTransferModal() {
     }
     const { savedWorkspaces, workspace: current } = useChronosStore.getState();
     const target = [current, ...savedWorkspaces].find((w) => w.id === parsed.data.id);
+    // An untouched example can be reloaded any time, so it is the only thing replaced silently.
+    const hasDecisions = (target?.decisions?.length ?? 0) > 0;
     if (
-      (target?.decisions?.length ?? 0) > 0 &&
+      target &&
+      (hasDecisions || !target.isExampleData) &&
       !window.confirm(
-        'Workspace ini sudah punya keputusan yang dikunci. Impor akan menimpanya. Lanjutkan?'
+        hasDecisions
+          ? 'Workspace ini sudah punya keputusan yang dikunci. Impor akan menimpanya. Lanjutkan?'
+          : `Workspace "${target.title}" sudah ada dengan ID yang sama. Impor akan menimpanya. Lanjutkan?`
       )
     ) {
       return;
@@ -83,6 +90,11 @@ export function JsonTransferModal() {
 
   const handleFileUpload = async (file: File | undefined) => {
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      setError(IMPORT_TOO_LARGE_MESSAGE);
+      setSuccess(null);
+      return;
+    }
     const text = await file.text();
     handleImportText(text);
   };

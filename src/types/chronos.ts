@@ -57,15 +57,23 @@ export const IncomePhaseModeSchema = z.enum([
 ]);
 export type IncomePhaseMode = z.infer<typeof IncomePhaseModeSchema>;
 
+export const MAX_GAP_MONTHS = 36;
+
 export const ScenarioStrategySchema = z.object({
   incomePhaseMode: IncomePhaseModeSchema,
-  gapMonths: z.number().int().min(0).max(36),
+  gapMonths: z.number().int().min(0).max(MAX_GAP_MONTHS),
   transitionStartMonth: z.number().int().min(1).max(60),
   targetNewSalary: z.number().int().min(0).max(1_000_000_000_000),
   livingCostDeltaPct: z.number().int().min(-80).max(200),
 });
 
 export type ScenarioStrategy = z.infer<typeof ScenarioStrategySchema>;
+
+/** Far above hand-entered use; keeps a crafted JSON file from freezing every simulation run. */
+export const MAX_EVENTS_PER_SCENARIO = 200;
+
+const hasUniqueIds = (list: Array<{ id: string }>) =>
+  new Set(list.map((item) => item.id)).size === list.length;
 
 export const TimelineScenarioSchema = z.object({
   id: z.string().min(1),
@@ -77,10 +85,24 @@ export const TimelineScenarioSchema = z.object({
   forkedAtMonth: z.number().int().min(0).max(60).nullable(),
   monteCarloSeed: z.number().int().min(1).max(2_147_483_647),
   strategy: ScenarioStrategySchema,
-  events: z.array(TimelineEventSchema),
+  events: z
+    .array(TimelineEventSchema)
+    .max(MAX_EVENTS_PER_SCENARIO, {
+      message: `Maksimal ${MAX_EVENTS_PER_SCENARIO} event per jalur`,
+    })
+    .refine(hasUniqueIds, { message: 'Id event harus unik di dalam satu jalur' }),
 });
 
 export type TimelineScenario = z.infer<typeof TimelineScenarioSchema>;
+
+const MAX_SCENARIOS = 6;
+
+// Simulation results are keyed by scenario id, so a duplicate would silently hide a path.
+const ScenarioListSchema = z
+  .array(TimelineScenarioSchema)
+  .min(1)
+  .max(MAX_SCENARIOS)
+  .refine(hasUniqueIds, { message: 'Id jalur harus unik' });
 
 export const FinancialSnapshotSchema = z.object({
   initialSavings: z.number().int().min(0).max(10_000_000_000_000),
@@ -163,6 +185,9 @@ export const CURRENT_SCHEMA_VERSION = 'chronos.genesis.v0.3' as const;
 // require a safe integer: a tighter bound would make a locked workspace fail to load.
 const RupiahSchema = z.number().int().safe();
 
+/** Month 0 plus the longest horizon. */
+const MAX_MONTH_POINTS = 61;
+
 export const CalendarMonthSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'Bulan kalender harus berformat YYYY-MM' });
@@ -201,20 +226,25 @@ export const DecisionRecordSchema = z
     reasoning: z.string().max(1000),
     frozenInputs: z.object({
       snapshot: FinancialSnapshotSchema,
-      scenarios: z.array(TimelineScenarioSchema).min(1).max(6),
+      scenarios: ScenarioListSchema,
       stressConfig: StressConfigSchema,
     }),
-    projections: z.array(
-      z.object({ scenarioId: z.string().min(1), points: z.array(ProjectionPointSchema) })
-    ),
+    projections: z
+      .array(
+        z.object({
+          scenarioId: z.string().min(1),
+          points: z.array(ProjectionPointSchema).max(MAX_MONTH_POINTS),
+        })
+      )
+      .max(MAX_SCENARIOS),
     stressBand: z
       .object({
-        band: z.array(SeededRangeBandPointSchema),
+        band: z.array(SeededRangeBandPointSchema).max(MAX_MONTH_POINTS),
         deficitProbability: z.number().min(0).max(1),
       })
       .nullable(),
     engineVersion: z.string().max(60),
-    actuals: z.array(DecisionActualSchema),
+    actuals: z.array(DecisionActualSchema).max(60),
     lessons: z.string().max(2000),
   })
   .refine((d) => d.frozenInputs.scenarios.some((s) => s.id === d.chosenScenarioId), {
@@ -236,7 +266,7 @@ export const ChronosWorkspaceSchema = z.object({
   isExampleData: z.boolean(),
   updatedAt: z.string(),
   snapshot: FinancialSnapshotSchema,
-  scenarios: z.array(TimelineScenarioSchema).min(1).max(6),
+  scenarios: ScenarioListSchema,
   stressTest: StressConfigSchema.optional(),
   decisions: z
     .array(DecisionRecordSchema)
@@ -342,7 +372,7 @@ export interface StressTestResult {
   scenarioId: string;
   iterations: number;
   seed: number;
-  /** Share of iterations whose balance ever went negative (0..1). */
+  /** Share of iterations whose cash ever went negative, including mid-month before payday (0..1). */
   deficitProbability: number;
   /** 95% margin of error of `deficitProbability` from simulation noise alone. */
   deficitMarginOfError: number;
