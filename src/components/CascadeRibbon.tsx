@@ -1,4 +1,5 @@
 import { formatCompactIDR } from '../engine/formatters';
+import { computeExecutiveSummary } from '../engine/insights';
 import { CHRONOS_ROUNDING_SPEC } from '../engine/rounding';
 import { useChronosStore } from '../store/useChronosStore';
 import { AnimatedNumber } from './AnimatedNumber';
@@ -11,8 +12,6 @@ export function CascadeRibbon() {
   const activeScenario =
     scenarios.find((s) => s.id === activeScenarioId) ?? scenarios[0];
 
-  let bestScenario = scenarios[0];
-  let bestVal = -Infinity;
   let insolventCount = 0;
   let intraCrunchCount = 0;
 
@@ -21,15 +20,12 @@ export function CascadeRibbon() {
     if (!sim) continue;
     if (sim.hasAnyDeficit) insolventCount += 1;
     if (!sim.hasAnyDeficit && sim.hasIntraMonthCrunch) intraCrunchCount += 1;
-    if (!sim.hasAnyDeficit && sim.endingBalance > bestVal) {
-      bestVal = sim.endingBalance;
-      bestScenario = sc;
-    }
   }
 
-  if (bestVal === -Infinity && bestScenario) {
-    bestVal = simulations[bestScenario.id]?.endingBalance ?? 0;
-  }
+  // Same rule as the briefing card, so the two summaries can never name different winners.
+  const summary = computeExecutiveSummary(workspace, simulations);
+  const bestScenario = summary?.bestScenario ?? scenarios[0];
+  const bestVal = summary?.bestSim.endingBalance ?? 0;
 
   return (
     <section
@@ -118,7 +114,7 @@ export function CascadeRibbon() {
               {insolventCount > 0
                 ? `${insolventCount} dari ${scenarios.length} cabang mengalami defisit`
                 : intraCrunchCount > 0
-                  ? `${intraCrunchCount} cabang sempit sebelum tanggal gajian`
+                  ? `${intraCrunchCount} cabang sempat minus sebelum gajian`
                   : `Semua ${scenarios.length} cabang solvent sepanjang horizon`}
             </div>
           </div>

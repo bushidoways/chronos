@@ -483,19 +483,21 @@ export function TrajectoryZone() {
                         style={{
                           backgroundColor: sim.hasAnyDeficit
                             ? 'var(--status-danger-bg)'
-                            : sim.monthsBelowReserveCount > 0
+                            : sim.hasIntraMonthCrunch || sim.monthsBelowReserveCount > 0
                               ? 'var(--status-warn-bg)'
                               : 'var(--status-safe-bg)',
                           color: sim.hasAnyDeficit
                             ? 'var(--status-danger)'
-                            : sim.monthsBelowReserveCount > 0
+                            : sim.hasIntraMonthCrunch || sim.monthsBelowReserveCount > 0
                               ? 'var(--status-warn)'
                               : 'var(--status-safe)',
                         }}
                       >
                         {sim.hasAnyDeficit
                           ? `Defisit Bln ${sim.firstDeficitMonth}`
-                          : sim.monthsBelowReserveCount > 0
+                          : sim.hasIntraMonthCrunch
+                            ? 'Minus sebelum gajian'
+                            : sim.monthsBelowReserveCount > 0
                             ? 'Reserve Breach'
                             : 'Solvent'}
                       </span>
@@ -618,7 +620,7 @@ export function TrajectoryZone() {
                             >
                               Insolvent (Bln {sim.firstDeficitMonth})
                             </span>
-                          ) : sim.monthsBelowReserveCount > 0 ? (
+                          ) : sim.hasIntraMonthCrunch || sim.monthsBelowReserveCount > 0 ? (
                             <span
                               className="rounded-full px-2 py-0.5 text-[11px]"
                               style={{
@@ -626,7 +628,7 @@ export function TrajectoryZone() {
                                 color: 'var(--status-warn)',
                               }}
                             >
-                              Reserve Breach
+                              {sim.hasIntraMonthCrunch ? 'Minus sebelum gajian' : 'Reserve Breach'}
                             </span>
                           ) : (
                             <span

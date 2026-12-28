@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBlankWorkspacePreset, createCareerTransitionPreset } from '../../data/presets';
 import type { StressConfig, StressShock, TimelineScenario } from '../../types/chronos';
 import { simulateScenario } from '../simulation';
+import { analyzeSwitchingPoints } from '../switching';
 import { createDefaultStressConfig } from './defaults';
 import { runStressTest } from './run';
 
@@ -79,6 +80,31 @@ describe('runStressTest', () => {
     expect(result.deficitMarginOfError).toBe(0);
     // a plan that ends above the emergency target is not 'below reserve' just because it started below it
     expect(result.belowReserveProbability).toBe(0);
+  });
+
+  it('counts cash that goes negative before payday even when every month ends positive', () => {
+    const tight = {
+      ...snapshot,
+      initialSavings: 2_000_000,
+      baseMonthlyExpense: 5_000_000,
+      incomeSchedule: {
+        ...snapshot.incomeSchedule,
+        paydayDay: 25,
+        expenseTiming: 'uniform_monthly' as const,
+      },
+    };
+    const det = simulateScenario(tight, stay);
+    expect(det.hasAnyDeficit).toBe(false);
+    expect(det.lowestIntraMonthBalance).toBe(-2_000_000);
+
+    const result = runStressTest(tight, stay, degenerate(stay));
+    expect(result.deficitProbability).toBe(1);
+    expect(result.runwayPercentiles).toEqual({ p10: 1, p50: 1, p90: 1 });
+    expect(result.extraBufferFor5Pct).toBe(2_000_000);
+    // the suggested buffer must agree with the switching-point solver and actually work
+    expect(analyzeSwitchingPoints(tight, stay, stay).capitalShortfall).toBe(2_000_000);
+    const funded = { ...tight, initialSavings: 4_000_000 };
+    expect(runStressTest(funded, stay, degenerate(stay)).deficitProbability).toBe(0);
   });
 
   it('is reproducible from the seed, including after a JSON round-trip, and seed-sensitive', () => {
