@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ownStartMonth } from '../engine/branching';
 import {
   formatCompactIDR,
   formatIDR,
@@ -9,7 +10,7 @@ import {
 import { describeIncomeSchedule } from '../engine/simulation';
 import { useChronosStore } from '../store/useChronosStore';
 import { getScenarioColor, THEME_PALETTES } from '../theme/colors';
-import type { MonthlySimulationPoint } from '../types/chronos';
+import type { MonthlySimulationPoint, TimelineScenario } from '../types/chronos';
 import { AnimatedNumber } from './AnimatedNumber';
 import { InfoTip } from './InfoTip';
 import { SpotlightCard } from './SpotlightCard';
@@ -97,6 +98,19 @@ function BranchSparkline({
   );
 }
 
+/** Row of the path a fork leaves from, or -1 when it starts at the decision point. */
+function forkParentRow(scenarios: TimelineScenario[], branch: TimelineScenario): number {
+  if (ownStartMonth(branch) <= 1) return -1;
+  return scenarios.findIndex((s) => s.id === branch.parentId);
+}
+
+/** Leaves the parent's row at the last shared month and settles on the branch's own row. */
+function forkPath(fromX: number, fromY: number, toY: number, endX: number, curve: number): string {
+  const settleX = Math.min(endX, fromX + curve);
+  const midX = (fromX + settleX) / 2;
+  return `M ${fromX} ${fromY} C ${midX} ${fromY}, ${midX} ${toY}, ${settleX} ${toY} L ${endX} ${toY}`;
+}
+
 interface AnimatedTimelineSvgProps {
   onOpenNewBranch: () => void;
   onOpenForkBranch: (parentId: string, month: number) => void;
@@ -178,6 +192,8 @@ export function AnimatedTimelineSvg({
     const t = Math.min(1, m / Math.max(1, horizon));
     return mStartX + t * (mEndX - mStartX);
   };
+  const rowY = (idx: number) => (count === 1 ? originY : padTop + 12 + idx * rowH);
+  const mRowY = (idx: number) => (count === 1 ? mOriginY : mPadTop + 10 + idx * mRowH);
   const mCursorX = selectedMonth === 0 ? mOriginX : mXForMonth(selectedMonth);
 
   const activeScenario =
@@ -303,10 +319,15 @@ export function AnimatedTimelineSvg({
               const sim = simulations[branch.id];
               if (!sim) return null;
               const color = getScenarioColor(theme, branch.colorKey);
-              const y = count === 1 ? mOriginY : mPadTop + 10 + idx * mRowH;
+              const y = mRowY(idx);
               const isSel = branch.id === activeScenarioId;
 
-              const pathD = `M ${mSplitX} ${mOriginY} C ${mSplitX + 22} ${mOriginY}, ${mSplitX + 26} ${y}, ${mStartX} ${y} L ${mEndX} ${y}`;
+              const parentRow = forkParentRow(scenarios, branch);
+              const firstOwnMonth = parentRow >= 0 ? ownStartMonth(branch) : 1;
+              const pathD =
+                parentRow >= 0
+                  ? forkPath(mXForMonth(firstOwnMonth - 1), mRowY(parentRow), y, mEndX, 14)
+                  : `M ${mSplitX} ${mOriginY} C ${mSplitX + 22} ${mOriginY}, ${mSplitX + 26} ${y}, ${mStartX} ${y} L ${mEndX} ${y}`;
 
               return (
                 <g key={branch.id}>
@@ -335,7 +356,7 @@ export function AnimatedTimelineSvg({
                     stroke={palette.surface}
                     strokeWidth={1.5}
                   />
-                  {selectedMonth > 0 && sim.points[selectedMonth] && (
+                  {selectedMonth >= firstOwnMonth && sim.points[selectedMonth] && (
                     <circle
                       cx={mCursorX}
                       cy={y}
@@ -479,12 +500,17 @@ export function AnimatedTimelineSvg({
               const sim = simulations[branch.id];
               if (!sim) return null;
               const color = getScenarioColor(theme, branch.colorKey);
-              const y = count === 1 ? originY : padTop + 12 + idx * rowH;
+              const y = rowY(idx);
               const isSel = branch.id === activeScenarioId;
 
               const cp1x = splitX + 65;
               const cp2x = splitX + 95;
-              const pathD = `M ${splitX} ${originY} C ${cp1x} ${originY}, ${cp2x} ${y}, ${startLineX} ${y} L ${endX} ${y}`;
+              const parentRow = forkParentRow(scenarios, branch);
+              const firstOwnMonth = parentRow >= 0 ? ownStartMonth(branch) : 1;
+              const pathD =
+                parentRow >= 0
+                  ? forkPath(xForMonth(firstOwnMonth - 1), rowY(parentRow), y, endX, 30)
+                  : `M ${splitX} ${originY} C ${cp1x} ${originY}, ${cp2x} ${y}, ${startLineX} ${y} L ${endX} ${y}`;
 
               const dotMonths = Array.from(
                 new Set([
@@ -492,7 +518,7 @@ export function AnimatedTimelineSvg({
                   ...(horizon >= 6 ? [6] : []),
                   horizon,
                 ])
-              );
+              ).filter((dm) => dm >= firstOwnMonth);
 
               return (
                 <g key={branch.id}>
@@ -543,7 +569,7 @@ export function AnimatedTimelineSvg({
                     );
                   })}
 
-                  {selectedMonth > 0 && sim.points[selectedMonth] && (
+                  {selectedMonth >= firstOwnMonth && sim.points[selectedMonth] && (
                     <circle
                       cx={cursorX}
                       cy={y}
@@ -826,7 +852,9 @@ export function AnimatedTimelineSvg({
                       >
                         {parent
                           ? `Fork dari ${parent.name} (Bln ${branch.forkedAtMonth ?? 0})`
-                          : 'Cabang langsung dari Present Day'}
+                          : ownStartMonth(branch) > 1
+                            ? `Fork Bln ${branch.forkedAtMonth} (jalur induk sudah dihapus)`
+                            : 'Cabang langsung dari Present Day'}
                       </div>
                       <p
                         className="line-clamp-1 text-[11px]"

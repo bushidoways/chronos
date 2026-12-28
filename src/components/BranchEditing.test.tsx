@@ -51,4 +51,34 @@ describe('editing paths', () => {
     fireEvent.submit(input.closest('form')!);
     expect(store().workspace.scenarios.map((s) => s.name)).toEqual(names);
   });
+
+  it('forks from the chosen month and keeps later additions out of the shared past', () => {
+    const parent = store().workspace.scenarios[0];
+    const { unmount } = render(
+      <BranchModal open mode="fork" parentId={parent.id} defaultForkMonth={6} onClose={vi.fn()} />
+    );
+    expect(screen.getByText(/Bulan 1–5 ikut/)).toBeInTheDocument();
+    const name = screen.getByLabelText('Nama Skenario');
+    fireEvent.change(name, { target: { value: 'Resign bulan 6' } });
+    fireEvent.submit(name.closest('form')!);
+    unmount();
+
+    const child = () => store().workspace.scenarios.find((s) => s.name === 'Resign bulan 6')!;
+    const saved = (id: string) => store().simulations[id].points.map((p) => p.endingBalance);
+    expect(saved(child().id)).toEqual(saved(parent.id));
+
+    store().setSelectedMonth(2);
+    render(<BranchInspector onOpenForkModal={vi.fn()} />);
+    expect(screen.getByTestId('fork-trunk-note')).toHaveTextContent('berlaku mulai bulan ke-6');
+    fireEvent.click(screen.getAllByRole('button', { name: /\(Bln 6\)$/ })[0]);
+    expect(child().events.at(-1)?.startMonth).toBe(6);
+    expect(saved(child().id).slice(0, 6)).toEqual(saved(parent.id).slice(0, 6));
+    expect(saved(child().id)[6]).not.toBe(saved(parent.id)[6]);
+
+    // editing the parent moves the shared months of both paths together
+    const before = saved(child().id)[3];
+    store().updateScenarioStrategy(parent.id, { livingCostDeltaPct: 10 });
+    expect(saved(child().id)[3]).not.toBe(before);
+    expect(saved(child().id).slice(0, 6)).toEqual(saved(parent.id).slice(0, 6));
+  });
 });

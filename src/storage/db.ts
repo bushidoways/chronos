@@ -128,7 +128,7 @@ export function serializeWorkspaceToJson(workspace: ChronosWorkspace): string {
   return JSON.stringify(workspace, null, 2);
 }
 
-/** Roughly twice the largest file a full workspace (12 decisions, every limit reached) can export. */
+/** Far above any workspace built by hand; stops a huge file before it is parsed. */
 export const MAX_IMPORT_BYTES = 10_000_000;
 export const IMPORT_TOO_LARGE_MESSAGE = `File terlalu besar (maksimal ${MAX_IMPORT_BYTES / 1_000_000} MB). Pastikan ini file ekspor Chronos.`;
 

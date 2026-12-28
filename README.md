@@ -18,7 +18,7 @@ seberapa kuat rencana itu kalau keadaan memburuk. Fondasinya matematika yang bis
 
 ## Apa yang bisa dilakukan
 
-- **Percabangan timeline.** Bandingkan sampai enam jalur dengan event pemasukan dan pengeluaran sendiri, lalu buat cabang dari jalur yang sudah ada tanpa mengubah jalur induknya.
+- **Percabangan timeline.** Bandingkan sampai enam jalur dengan event pemasukan dan pengeluaran sendiri, lalu buat cabang dari jalur yang sudah ada mulai bulan mana pun. Bulan sebelum titik cabang selalu mengikuti jalur induk, dan mengubah cabang tidak pernah mengubah induknya. Masa jeda tanpa gaji dihitung dari bulan cabang, jadi "resign di bulan 6" bisa dimodelkan.
 - **Simulasi arus kas bulanan** dengan jadwal gajian, biaya hidup, inflasi, kenaikan gaji, dan deteksi saldo negatif, termasuk saldo yang sempat negatif di tengah bulan sebelum gaji masuk.
 - **Switching point.** Modal minimum agar jalur tidak pernah negatif, gaji baru yang membuat dua jalur impas, dan masa jeda tanpa gaji terpanjang yang masih aman.
 - **Analisis sensitivitas** berbentuk diagram tornado.
@@ -46,6 +46,7 @@ Bagian ini sengaja ditulis jelas, karena hasil simulasi gampang terlihat lebih m
 - Variabel disampel **independen**; tidak ada korelasi antar kejadian (misalnya PHK dan resesi).
 - Distribusi segitiga adalah pilihan pemodelan, bukan hasil estimasi dari data nyata, dan kejadian ekstrem di luar rentang tidak tercakup.
 - 2.000 iterasi bukan 2.000 masa depan. Margin galat yang ditampilkan hanya menggambarkan noise simulasi.
+- Cabang yang dibuat sebelum versi 0.3.0 tetap memakai aturannya sendiri sejak bulan 1 supaya angkanya tidak berubah. Buat ulang cabangnya untuk memakai perilaku baru.
 - Model baru mencakup dimensi finansial. Waktu, kesehatan, dan hubungan sosial belum disimulasikan.
 
 ## Studi kasus
