@@ -34,7 +34,7 @@ export function UnreadableDataNotice() {
     <section
       role="alert"
       aria-label="Data yang tidak bisa dibuka"
-      className="mx-auto mt-4 w-full max-w-[1520px] px-3.5 sm:px-6"
+      className="mx-auto my-4 w-full max-w-[1520px] px-3.5 sm:px-6"
     >
       <div
         className="rounded-2xl px-4 py-3 text-xs"
